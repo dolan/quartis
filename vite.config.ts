@@ -1,8 +1,12 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  // Relative base so the built bundle works on any GitHub Pages subpath (/<repo>/) or custom domain
+  // Relative base + docs/ outDir so GitHub Pages can publish directly from main /docs
   base: './',
+  build: {
+    outDir: 'docs',
+    emptyOutDir: true,
+  },
   server: {
     host: true,
     port: 5173,

@@ -897,14 +897,14 @@ function main(): void {
   const terrainPng = renderTerrainPng(sectorDefs);
   const svg = generateSvg(terrainPng.toString('base64'), sectorDefs);
 
-  const outPngPath = resolve(process.cwd(), 'docs/overworld-debug-map.png');
-  const tmpSvgPath = resolve(process.cwd(), 'docs/.overworld-debug-map.tmp.svg');
+  const outPngPath = resolve(process.cwd(), 'media/overworld-debug-map.png');
+  const tmpSvgPath = resolve(process.cwd(), 'media/.overworld-debug-map.tmp.svg');
   mkdirSync(dirname(outPngPath), { recursive: true });
   writeFileSync(tmpSvgPath, svg, 'utf8');
 
   execFileSync('rsvg-convert', ['-o', outPngPath, tmpSvgPath], { stdio: 'inherit' });
 
-  // Clean up temp SVG so only the crisp PNG remains in docs/
+  // Clean up temp SVG so only the crisp PNG remains in media/
   execFileSync('rm', ['-f', tmpSvgPath]);
   console.log(`Generated ${outPngPath} (${CANVAS_W}x${CANVAS_H})`);
 }

@@ -2,7 +2,7 @@
 
 **[▶ Play Quartis Live on GitHub Pages](https://dolan.github.io/quartis/)** — <https://dolan.github.io/quartis/>
 
-[![Quartis Gameplay Screenshot](./docs/screenshot.png)](https://dolan.github.io/quartis/)
+[![Quartis Gameplay Screenshot](./media/screenshot.png)](https://dolan.github.io/quartis/)
 
 **Quartis** is a single-player, 3/4 top-down **2.5D hard-sci-fi action-adventure RPG** built with TypeScript and HTML5 Canvas (zero heavy game-engine dependencies). It fuses Zelda-like real-time timing combat, vertical exploration (`z = 0, 1, 2`), and physical containment puzzles with classic ARPG leveling, rare feedstock drops, Matter Printer fabrication, and permanent lore archives.
 
@@ -60,10 +60,10 @@ npm run dev
 # Run Vitest unit & world-connectivity test suite
 npm test
 
-# Type-check & build production static bundle into ./dist
+# Type-check & build production static bundle into ./docs (for GitHub Pages)
 npm run build
 
-# Regenerate annotated 8x6 overworld debug atlas PNG (docs/overworld-debug-map.png)
+# Regenerate annotated 8x6 overworld debug atlas PNG (media/overworld-debug-map.png)
 npm run map:debug
 ```
 
@@ -74,4 +74,4 @@ npm run map:debug
 - **[SPEC.md](./SPEC.md):** Technical game-engine architecture, 2.5D elevation & collision contracts, combat/UI state machines, localization, and data schemas.
 - **[STORYPLAY.md](./STORYPLAY.md):** Canonical worldbuilding & narrative bible.
 - **[WORLD_INVARIANTS.md](./WORLD_INVARIANTS.md):** Distilled hard-sci-fi design constraints (`INV-*`), Five Failure Modes table, Matter Printer recipes, and lore catalog.
-- **[docs/overworld-debug-map.png](./docs/overworld-debug-map.png):** Annotated high-resolution `8 × 6` Terresla debug atlas with biomes, landmarks, dungeon entrances, and calibrated target mob levels.
+- **[media/overworld-debug-map.png](./media/overworld-debug-map.png):** Annotated high-resolution `8 × 6` Terresla debug atlas with biomes, landmarks, dungeon entrances, and calibrated target mob levels.
