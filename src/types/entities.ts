@@ -1,0 +1,194 @@
+import type { Direction, Elevation, EnemySpawn, NpcInteractionMode, NpcRole, ReadableKind } from './world.ts';
+import type { EquipmentItem } from './state.ts';
+
+export interface HopState {
+  active: boolean;
+  startX: number;
+  startY: number;
+  targetX: number;
+  targetY: number;
+  fromZ: Elevation;
+  toZ: Elevation;
+  elapsed: number;
+  duration: number;
+  visualHeightPx: number;
+}
+
+export interface AttackState {
+  active: boolean;
+  phase: 'idle' | 'windup' | 'active' | 'recovery';
+  timerMs: number;
+  facing: Direction;
+  hitEnemyIds: Set<string>;
+}
+
+export interface PlayerEntity {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  z: Elevation;
+  facing: Direction;
+  radius: number;
+  hop: HopState;
+  attack: AttackState;
+  iFramesMs: number;
+  hitStunMs: number;
+  knockbackVx: number;
+  knockbackVy: number;
+  boomerangCooldownMs: number;
+  beamCooldownMs: number;
+  animTime: number;
+  moving: boolean;
+}
+
+export type EnemyAIState = 'patrol' | 'chase' | 'telegraph' | 'lunge' | 'recover';
+
+export interface EnemyEntity {
+  id: string;
+  name: string;
+  archetype: NonNullable<EnemySpawn['archetype']>;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  z: Elevation;
+  facing: Direction;
+  radius: number;
+  hp: number;
+  maxHp: number;
+  attack: number;
+  defense: number;
+  xpReward: number;
+  speed: number;
+  spawnX: number;
+  spawnY: number;
+  patrolRadiusPx: number;
+  patrolTargetX: number;
+  patrolTargetY: number;
+  patrolWaitMs: number;
+  aiState: EnemyAIState;
+  stateTimerMs: number;
+  lungeDirX: number;
+  lungeDirY: number;
+  hitFlashMs: number;
+  hitStunMs: number;
+  knockbackVx: number;
+  knockbackVy: number;
+  hop: HopState;
+  animTime: number;
+  isMiniBoss?: boolean;
+  weaponDrop?: EquipmentItem;
+}
+
+export interface NpcEntity {
+  id: string;
+  name: string;
+  role: NpcRole;
+  interactionMode: NpcInteractionMode;
+  x: number;
+  y: number;
+  z: Elevation;
+  facing: Direction;
+  villageId?: 'locksmouth' | 'weirs_edge' | 'cinderstep' | 'karstwatch';
+  dialogue: string;
+}
+
+export interface ReadableEntity {
+  id: string;
+  loreId: string;
+  kind: ReadableKind;
+  x: number;
+  y: number;
+  z: Elevation;
+  storesInInventory: boolean;
+}
+
+export interface ModalDialogState {
+  speaker: string;
+  roleLabel: string;
+  pages: string[];
+  pageIndex: number;
+  accentColor: string;
+  openAgeMs: number;
+  archivedBanner?: string;
+}
+
+export interface RealtimeMarqueeState {
+  id: string;
+  speaker: string;
+  text: string;
+  accentColor: string;
+  ageMs: number;
+  lifetimeMs: number;
+}
+
+export interface ProjectileEntity {
+  id: string;
+  kind: 'boomerang' | 'particle_beam';
+  owner: 'player';
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  z: Elevation;
+  radius: number;
+  damage: number;
+  distanceTraveled: number;
+  maxDistance: number;
+  returning: boolean;
+  spinAngle: number;
+  hitEnemyIds: Set<string>;
+  alive: boolean;
+}
+
+export type DropKind = 'gold' | 'meteor' | 'astralOrb' | 'dungeonKey' | 'salvage' | 'equipment';
+
+export interface DropEntity {
+  id: string;
+  kind: DropKind;
+  x: number;
+  y: number;
+  z: Elevation;
+  amount: number;
+  dungeonId?: string;
+  salvageId?: string;
+  equipmentItem?: EquipmentItem;
+  label?: string;
+  spawnAnimMs: number;
+  bobPhase: number;
+  collected: boolean;
+}
+
+export interface ChestEntity {
+  id: string;
+  x: number;
+  y: number;
+  z: Elevation;
+  opened: boolean;
+  reward:
+    | { kind: 'equipment'; item: EquipmentItem }
+    | { kind: 'astralOrb'; amount: number }
+    | { kind: 'meteor'; amount: number }
+    | { kind: 'salvage'; salvageId: string; name: string; amount: number };
+}
+
+export interface FloatingText {
+  id: string;
+  x: number;
+  y: number;
+  z: Elevation;
+  text: string;
+  color: string;
+  ageMs: number;
+  lifetimeMs: number;
+}
+
+export interface ToastMessage {
+  id: string;
+  title: string;
+  subtitle?: string;
+  accentColor: string;
+  ageMs: number;
+  lifetimeMs: number;
+}

@@ -1,0 +1,162 @@
+# Quartis — Engine Specification (`SPEC.md`)
+
+> **Document Scope — What Goes Where:**
+> * **`SPEC.md` (this file):** Technical engine architecture, runtime loop, 2.5D physics & tile contract, input systems, HUD & modal UI mechanics, readable/NPC interaction rules, fog-of-war map rendering, localization (`i18n`) system, data schemas, and world connectivity structure.
+> * **[WORLD_INVARIANTS.md](./WORLD_INVARIANTS.md):** Hard-sci-fi physical laws ("No Magic"), the Five Failure Modes, Terresla planetary/biome palettes, society/factions, canonical NPCs, Matter Printer recipes, story beats, and the Lore Archive content catalog.
+> * **[STORYPLAY.md](./STORYPLAY.md):** Source narrative worldbuilding bible.
+
+---
+
+## 1. Overview & Goal
+**Quartis** is a single-player, 3/4 top-down 2.5D action-adventure RPG fusing Zelda-like real-time timing combat, exploration, and puzzles with classic ARPG XP leveling, rare loot drops, Matter Printer progression, and rebirth.
+
+**Current Status:** Playable multi-region world (`67` interconnected maps) rendered with lore-authentic `32×32` 3/4 top-down PixelLab pixel-art sprites and biome/underworld terrain tiles (`public/assets/`, preloaded via `src/render/SpriteAssets.ts` and rendered in `src/render/Sprites.ts` and `src/render/Renderer.ts`, with automatic headless/loading vector fallbacks):
+* **Characters & Walk Cycles (`public/assets/sprites/chars/`):** 4-directional cardinal sprites (`south`, `north`, `east`, `west`) for Male & Female Protagonists (including 4-frame directional walk animations), Terresla Colonist Engineers, Syndicate Raiders, Mini-Boss *Vanguard Lancer Voss* (`40×40`), *Russet Shard Stalkers*, *Basalt Mites*, *Basin Leviathans*, *Kiln Drones*, and *Karst Sentinels* (`36×36`), with offscreen cached pure-white hit-flash silhouettes.
+* **Utility Stations, Props, Pickups & Readables (`public/assets/sprites/props/`):** 27 transparent pixel-art props including Nanite Matter Printers, Nanite Fuel Dispensers, Field Kitchens, Lattice Relay Consoles, closed/open Supply Footlockers, gnarled Tree Trunks (`z = 0`) + translucent walk-under Olive/Russet/Bronze Canopy Crowns (`z = 1`), Olive/Russet/Bronze Terresla scrub flora, Cyan/Amber/Violet Quartis Crystal spires, Goldsmith Scrip, Meteors, Astral Orbs, Access Keycards, Salvage Canisters, Syndicate Particle Lances, Roadside Signs, Captain's Watch Diary, Technical Manuals, Data-Slate Field Logs, and Engineering Notes.
+* **Biome & Underworld Terrain Tiles (`public/assets/tiles/`):** 15 seamless `32×32` pixel-art base textures (*Amber Grass*, *Forest Moss*, *Wetland Marsh*, *Badlands Dirt*, *Mountain Basalt*, *Volcanic Ash*, *Karst Slate*, *Village Cobble*, *Interior Deck*, *Basalt Floor*, *Aquatis Metal*, *Relay Deck*, *Road Stone*, *Deep Water*, and *Molten Lava*) layered with 2.5D `z = 1 / 2` elevation lighting washes, plateau cliff rims, and animated water/lava surface highlights.
+
+---
+
+## 2. Tech Stack & Runtime
+* **Language, Build & Tests:** TypeScript + Vite + Vitest (zero heavy game-engine dependencies). Configured with relative `base: './'` (`vite.config.ts`), `import.meta.env.BASE_URL` static asset resolution (`src/render/SpriteAssets.ts`), `public/.nojekyll`, and an automated GitHub Pages CI/CD deployment workflow (`.github/workflows/deploy-pages.yml`).
+* **Renderer:** DPR-aware HTML5 2D Canvas (`imageSmoothingEnabled = false`) with integer logical zoom scaling (`scale = clamp(1..3, floor(min(vw, vh) / 280))`).
+* **Game Loop (`src/engine/GameEngine.ts`):** Fixed-timestep simulation (`60 Hz`, `dt = 1 / 60`, clamped `MAX_FRAME_DT = 0.1 s`) decoupled from `requestAnimationFrame` rendering. Simulation freezes completely while a Modal Dialog, Multi-Page Readable, or Zelda Pause Screen (Inventory / Archive / Map) is open.
+* **Camera (`src/render/Camera.ts`):** Centered on the player, clamped to map bounds, and snapped to integer logical pixels.
+
+---
+
+## 3. World, Grid & 2.5D Elevation Contract
+* **Tile Size:** `32×32` logical pixels.
+* **Movement (`src/systems/Physics.ts`):** Free-pixel 8-directional normalized velocity, 4-way cardinal facing lock, axis-separated sliding collision with gentle corner-nudge assist.
+* **Elevation Layers (`z = 0, 1, 2`):** Every dynamic entity (player, enemy, NPC, readable, projectile, drop, chest) stores its current `z`. Entities on different `z` layers do **not** collide, aggro, damage, or collect pickups across layers.
+* **Tile & Transition Rules (`src/world/TileMap.ts`):**
+  * **Walls, Cliffs, Pillars, Water, Lava, Flora, Crystals, Buildings, Furniture:** Block movement on their own `z` layer.
+  * **Walk-Under Tree Canopies (`tree_trunk` on `z = 0`, `canopy` on `z = 1`):** Entities at `z = 0` collide with trunks and walk freely *underneath* translucent overhanging `z = 1` canopies.
+  * **Stairs (`stairs`):** Bidirectional `lowZ <-> highZ` transitions at tile midpoint (`progress >= 0.5`) with stair-aware neighbor checks.
+  * **One-Way Ledges (`ledge`):** Block from below; stepping off in `dropDir` triggers a `0.28 s` parabolic hop arc (`20 px` peak) rendered on `fromZ` until landing at `z - 1`.
+  * **Overpass Bridges (`bridge`, `pillar`):** Walk under at `z = 0` (occluded, colliding with pillars) or over at `z = 1` (colliding with `4 px` railings).
+  * **Doors & Bulkheads (`door`):** Four strictly separated gate mechanisms:
+    1. *Dungeon-Local Key Door:* Consumes `dungeonLocalState[dungeonId].keysHeld` (**Zero-Softlock Rule**).
+    2. *Switch-Gated Blast Bulkhead (`requiredSwitchId`):* Opens when `dungeonLocalState[dungeonId].triggeredSwitches` contains `switchId`.
+    3. *Phase-Key Containment Bulkhead (`requiredKeyTool`):* Opens when permanent `playerState.keyTools` contains `requiredKeyTool` (never consumed; prevents sequence-breaking final bosses while allowing early explorers to enter outer forecourts and encounter lethal warning mobs).
+    4. *Mini-Boss Forward Gate (`requiresMiniBossDefeated`):* Blocks forward dungeon progression until `dungeonLocalState[dungeonId].miniBossDefeated` is `true`, while the dungeon entrance/retreat path behind the player remains unsealed so players can always flee if they reach the exit.
+  * **Industrial Breaker Switches (`switch`):** Tripped via `E` or stepping on the switch pad; records in `triggeredSwitches`, unseals linked bulkheads, and grounds/deactivates linked Failure Mode hazards (`deactivatedBySwitchId`).
+  * **Seamless Portals (`portal`):** Support multi-lane overworld road border crossings (`isBorder`, `preserveAxis: 'x' | 'y'`), Dragon-Warrior-style village gates, enterable building doorways, and underworld shafts.
+
+---
+
+## 4. Input System (Keyboard, Gamepad & Invisible Touch)
+All input sources normalize in `src/input/InputManager.ts` into `InputState` (`moveX`, `moveY`, `attackPressed`, `itemPressed`, `interactPressed`).
+
+* **Hardware Inputs:** `WASD` / Arrows / Gamepad D-pad & Left Stick; Primary Attack (`J` / `Space` / Gamepad A); Secondary Item (`K` / `Shift` / Gamepad B); Interact (`E` / Gamepad X); Inventory (`I` / `Tab`); Lore Archive (`L`); World/Dungeon Map (`M`); Close/Resume (`Escape`); Debug overlays (`F2`, `F3`).
+* **Invisible Mobile Touch (`src/input/TouchController.ts`):**
+  * Zero virtual controls on screen during normal play (`debugOverlay: false`).
+  * Left half: Dynamic D-Pad with axial deadzone and anchor leashing (`dpadDeadzonePx: 12`, `dpadMaxRadiusPx: 48`).
+  * Right half: Thumb Rocker (`rockerThresholdPx: 20`, `rockerGraceMs: 0`) firing Primary Attack on touch-down and Secondary Action once per right slide. Independent multi-touch tracking via `pointerId`.
+
+---
+
+## 5. Responsive HUD, NPC Interactions & Readable Multi-Page System
+* **Responsive HUD (`src/render/Hud.ts`):**
+  * *Desktop (`width >= 640px`, `height >= 500px`, fine pointer):* Top-left `236×92` status card, top-right quick `INV`/`MAP` buttons + debug toolbar, and `22px` bottom controls/FPS bar.
+  * *Mobile / Compact (`width < 640px`, `height < 500px`, or `(pointer: coarse)`):* Ultra-slim `28px` edge-pinned top-left micro-HUD (`LV`, HP bar + `3px` XP hairline, `G`, `K`, transient `M`/`O`, safe-area inset aware), top-right `INV`/`MAP`/`⚙` pills (collapsing debug tools & stats into a drawer), and no bottom footer.
+* **NPC Interaction Categories (`interactionMode: 'modal' | 'realtime'`):**
+  * **Same-Touch Latch & Cooldown:** Auto-talk on touch latches (`16 px` trigger, `26 px` release hysteresis) with an `8 s` per-NPC cooldown so dialogs never repeat on the same touch; pressing Interact (`E` / Gamepad X) talks immediately on command.
+  * **`modal` (Default for lore NPCs, Matter Printers, Relay Console):** Freezes all world action & enemy movement behind a dimmed scrim and displays large, screen-proportional (`14–20 px`) word-wrapped dialog.
+  * **`realtime` (Default for Field Kitchens & Nanite Fuel Stations):** Keeps gameplay running live while displaying a large (`14–16 px`) scrolling marquee strip at the bottom edge.
+  * **Strict Non-Archiving Rule:** Informational NPCs **never** store their dialogue in `PlayerState` inventory and must be met in person.
+* **Readable World Items (`src/types/world.ts`, `ReadableSpawn`):**
+  * Supports `diary`, `book`, `note`, `log`, and `sign` objects placed in the world and rendered with distinct vector icons (`Sprites.ts`).
+  * Opens the **Multi-Page Modal Reader** (`PAGE X / N`, `←`/`→` or left/right tap pagination, `Esc` to close).
+  * Collectible readables (`storesInInventory: true` — diaries, books, notes, field logs) are **permanently archived in `PlayerState.readLoreIds`** for later re-reading across multiple pages inside the Inventory Archive. Environmental road signs (`storesInInventory: false`) remain fixed in the world.
+
+---
+
+## 6. Zelda-Style Modal Pause Screen (Inventory, Lore Archive & Fog-of-War Map)
+Implemented in `src/ui/PauseScreen.ts`, `src/render/MiniMapRenderer.ts`, and `src/systems/Exploration.ts`. Opening freezes all simulation ticks cleanly.
+
+1. **STATUS & INV Tab (`I` / `Tab`):**
+   * Advanced character status (Avatar, Level, HP/XP bars, base + gear ATK/DEF, Speed, Nanite Fuel, Goldsmith Scrip, Meteors, Astral Orbs, Rebirth count, archived doc count).
+   * **Active Weapon Switcher:** Lists all permanently owned weapons (`PlayerState.ownedWeapons`), displays weapon kind (`melee` vs. `particle_beam`), attack bonus, level gate (`minLevel`), and nanite cost per shot, and lets the user switch their active weapon directly from Inventory (enforcing `level >= minLevel`).
+   * Equipped Weapon/Armor, permanent Matter Printer rigging (`PlayerState.keyTools`), and carried Underworld Salvage.
+   * **Context-Sensitive Dungeon Panel:** Automatically displayed inside dungeons showing **local access keycards (`keysHeld`)**, opened doors/bulkheads, tripped **Busbar Breakers**, area explored `%`, mini-boss / main boss defeated status, and claimed **Dungeon Artifacts / Boss Prizes** (`DungeonProgress.artifacts`).
+   * **Save / Load Colony Ledger (`src/systems/SaveSystem.ts`):** 3 fixed `localStorage` save slots (`quartis.save.slot.1..3`) supporting **Save / Overwrite**, **Load**, and **Clear**. Persists full `PlayerState`, `DungeonLocalState`, opened chests, collected keys/salvage, and bit-packed hex fog-of-war exploration maps (`ExplorationTracker.serialize()` / `deserialize()`). **Respawn Point Contract on Load:** restoring a save made inside a dungeon spawns the player at that **dungeon's entrance** (`mapDef.playerSpawn`); restoring a save made anywhere outside a dungeon (Terresla Overworld, Safe Villages, or Building Interiors) spawns the player **at home in Terresla** (*Your Quarters*, `int_player_quarters`).
+2. **ARCHIVE Tab (`L`):**
+   * Lists every permanently collected readable item (`PlayerState.readLoreIds`) with an inline multi-page reader (`← Prev Page` / `Next Page →`). Explicitly excludes Informational NPCs.
+3. **MAP Tab (`M`):**
+   * **Fog-of-War Tile Tracking (`ExplorationTracker`):** Reveals a `9`-tile radius on Overworld sectors and a `7`-tile radius inside Dungeons/Villages/Interiors.
+   * **Actual Mini-Terrain Rendering:** Renders ONLY visited portions as a pixel-crisp miniature terrain map (elevation tiers, olive grasslands, russet/bronze canopies, roads, water, lava, crystals, bridges, stairs, switches, crimson phase seals, keys, chests, and pulsing player locator) across both the `8 × 6` Overworld Continent Atlas and individual `60 × 44` Dungeons.
+
+---
+
+## 7. Localization Architecture (`src/i18n/`)
+* **Zero-Dependency i18n Engine (`src/i18n/i18n.ts`):** Provides `t(key, params?)`, `getLocalizedLore(loreId)`, `setLocale(code)`, and `getLocale()`.
+* **Locale Dictionaries (`src/i18n/locales/en.ts`):** All UI chrome strings, modal/archive labels, multi-page readable books/diaries/notes/logs, and roadside signs are stored as keyed localized entries (with `{token}` interpolation) so additional languages can be added without modifying engine code.
+
+---
+
+## 8. Combat, Weapons, Mini-Boss Encounters, Hazards & Progression Schema (`src/types/state.ts`)
+~~~ts
+export type WeaponKind = 'melee' | 'particle_beam';
+
+export interface EquipmentItem {
+  id: string;
+  name: string;
+  slot: 'weapon' | 'armor';
+  weaponKind?: WeaponKind;
+  naniteCost?: number; // Pressurized nanite fuel consumed per shot (e.g. Particle Beam)
+  minLevel: number; // Level-gated; no gear-leveling/upgrading
+  attackBonus: number;
+  defenseBonus: number;
+  description?: string;
+}
+
+export interface PlayerState {
+  avatar: 'male' | 'female';
+  level: number;
+  xp: number;
+  xpToNext: number;
+  rebirthCount: number;
+  stats: { maxHp: number; hp: number; attack: number; defense: number; speed: number };
+  gold: number; // Goldsmith Ledger Scrip
+  rareDrops: { meteors: number; astralOrbs: number };
+  equipment: { weapon: EquipmentItem | null; armor: EquipmentItem | null };
+  ownedWeapons: EquipmentItem[]; // Permanently carried weapons selectable in Inventory
+  ownedArmor: EquipmentItem[];
+  keyTools: string[]; // Permanent Matter Printer unlocks / phase access keys
+  readLoreIds: string[]; // Permanently archived collectible readables (never NPC dialogue)
+  sunStoneFragments: number; // 0..7
+  salvage: Record<string, number>;
+  naniteFuel: number; // 0..100
+}
+
+export interface DungeonProgress {
+  keysHeld: number; // Scoped strictly to dungeonId (Zero-Softlock Rule)
+  openedDoors: string[];
+  triggeredSwitches: string[];
+  artifacts?: string[]; // Area boss prizes / dungeon artifacts
+  miniBossDefeated: boolean;
+  mainBossDefeated: boolean;
+}
+~~~
+* **Combat & Weapon Switching (`src/config/game.ts`, `src/systems/Combat.ts`):**
+  * **Melee Weapons (`weaponKind: 'melee'`):** Slash arc (`45/125/110 ms`, `30 px` reach, zero nanite draw; starter: *Colonial Utility Blade*).
+  * **Powered Ranged Weapons (`weaponKind: 'particle_beam'`):** Primary Attack fires a collimated particle beam bolt (`420 px/s`, `224 px` max range, `240 ms` cooldown, same-`z` collision with enemies and walls) that deducts `weapon.naniteCost` (default `8%`) from `playerState.naniteFuel` per shot. Insufficient nanites trigger a diegetic low-fuel alert instead of firing. Example: Level 3 *Syndicate Particle Lance* (`+8 ATK`, `minLevel: 3`, `8%` nanites/shot).
+  * **Secondary Boomerang:** Single-active boomerang (`280 px/s`, `180 ms` cooldown, `0.75×` damage, scoops drops on same `z`).
+  * **Hit Response & AI:** `600 ms` blinking i-frames, telegraphed lunging enemies across 6 archetypes (`stalker`, `pirate`, `basalt_mite`, `basin_leviathan`, `kiln_drone`, `karst_sentinel`).
+* **Ambient Spawning & Mini-Boss Encounter Contract (`src/engine/GameEngine.ts`):**
+  * Maps may define `ambientSpawns` (`intervalMs`, `maxActive`, spawn `points`, `template`) to periodically reinforce dungeon rooms.
+  * When the player engages a Mini-Boss (`enemy.isMiniBoss === true` enters combat / aggro / takes damage on the same `z`), **new ambient enemy spawning pauses immediately** while any existing enemies already present during the approach remain alive and active.
+  * Mini-Bosses gate forward dungeon progression (`requiresMiniBossDefeated: true`) without locking the dungeon entrance behind the player—players can retreat and leave if they reach the exit.
+  * Defeating a Mini-Boss marks `DungeonProgress.miniBossDefeated = true`, unseals its forward gate, records any area artifact, and drops its guaranteed `weaponDrop` (added to `ownedWeapons` on pickup, auto-equipped if the player meets `minLevel`).
+* **Five Failure Mode Hazards (`src/systems/Hazards.ts`):** Live engine implementations of `eddy_hotspot`, `flux_slip`, `spallation_vent` (with screen snow veil unless wearing `spallation_rated_visor`), `hysteresis_pylon`, and `dielectric_arc`.
+
+---
+
+## 9. World Architecture (`67` Interconnected Maps)
+* **Overworld (`src/world/overworld/OverworldAtlas.ts`, `sectorBuilder.ts`):** `8 × 6 = 48` scrolling `40×28` sectors (`53,760` tiles) spanning Tier 1 Grasslands, Tier 2 Walk-Under Canopy Forests, Tier 3 Sumpwell Wetlands & Badlands, Tier 4 Shield Volcano (*The Flank*) & Volcanic Ashlands, and Tier 5 Deep Karst & Relay Highlands.
+* **Safe Villages (`src/world/maps/villages.ts`):** 4 Dragon-Warrior-style dedicated town maps (`village_charterdown`, `village_breadbasket`, `village_locksmouth`, `village_weirs_edge`).
+* **Rough Frontier Outposts:** Built directly inside monster-infested overworld sectors (`[E3]` Tollgate, `[A5]` Cinderstep, `[F6]` Karstwatch).
+* **Building Interiors (`src/world/maps/interiors.ts`):** 9 dedicated enterable interior maps (*Your Quarters*, *Vance's Office*, *Longevity Clinic*, *Old Gus's Fab*, *Jin's & Reyes's*, *The Blind*, *Zero-Sum*, *Tarek's Annealing House*, *Okafor's Refining Lab*).
+* **Multi-Chamber Dungeons (`60 × 44` / `56 × 42`):** `stratoa`, `aquatis`, `magmasa`, `quartis_depths`, and `dead_drop` (plus M1 test room `quartis_m1_courtyard`). Early explorers can reach `quartis_depths` and `dead_drop` gates from game start, face lethal high-level forecourt mobs, and encounter airtight Phase-Key Containment Bulkheads keeping the final boss & deep extraction sealed until earlier phases are complete.
+* **Debug Atlas Generation (`scripts/generate-overworld-map.ts`):** Run `npm run map:debug` to render a high-resolution annotated PNG reference of the entire `8 × 6` overworld (`docs/overworld-debug-map.png`) directly from the live tilemaps, including macro-region boundaries, towns, rough outposts, interiors, portals, chests, hazards, enemy spawns, and calibrated target mob levels.

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Quartis — Terresla World & Underworlds</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Responsive top-right controls: INV / MAP quick buttons + ⚙ drawer on mobile / inline on desktop -->
+      <div id="toolbar-root" aria-label="Game menu and testing controls">
+        <div class="quick-pills">
+          <button id="btn-open-inv" type="button" title="Inventory & Status (I / Tab)">INV</button>
+          <button id="btn-open-map" type="button" title="World / Dungeon Map (M)">MAP</button>
+          <button
+            id="btn-drawer-toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="toolbar"
+            title="Menu, Fast Travel & Stats"
+          >
+            ⚙
+          </button>
+        </div>
+
+        <div id="toolbar">
+          <div id="drawer-stats" aria-live="off"></div>
+          <div class="toolbar-actions">
+            <select id="select-map" aria-label="Jump to Region Map" title="Jump directly to any region map">
+            </select>
+            <button id="btn-avatar" type="button" title="Switch Avatar (Male / Female)">
+              Avatar: Male
+            </button>
+            <button id="btn-touch-debug" type="button" title="Toggle Touch Debug Overlay (F2)">
+              Touch Debug: Off
+            </button>
+            <button id="btn-rare-boost" type="button" title="Toggle High Rare Drop Rate for Testing (F3)">
+              Rare Drops: Normal
+            </button>
+            <button id="btn-reset" type="button" title="Reset Run">
+              Reset
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Zelda-style Modal Inventory & Fog-of-War Map Pause Screen -->
+      <div id="pause-screen" role="dialog" aria-modal="true" aria-label="Inventory and Map" hidden>
+        <div class="pause-modal">
+          <header class="pause-header">
+            <div class="pause-tabs">
+              <button id="pause-tab-inv" type="button" data-active="true">STATUS &amp; INV [I]</button>
+              <button id="pause-tab-archive" type="button" data-active="false">ARCHIVE [L]</button>
+              <button id="pause-tab-map" type="button" data-active="false">MAP [M]</button>
+            </div>
+            <button id="pause-close" type="button" title="Resume Game (Esc)">✕ RESUME</button>
+          </header>
+
+          <div id="pause-panel-inv" class="pause-body"></div>
+
+          <div id="pause-panel-archive" class="pause-body" hidden></div>
+
+          <div id="pause-panel-map" class="pause-body pause-map-body" hidden>
+            <div class="map-toolbar">
+              <div>
+                <h3 id="pause-map-title">Terresla Overworld</h3>
+                <div id="pause-map-meta" class="map-meta"></div>
+              </div>
+              <button id="pause-map-toggle" type="button">Zoom Current Sector</button>
+            </div>
+            <div class="map-canvas-frame">
+              <canvas id="pause-map-canvas"></canvas>
+            </div>
+            <div class="map-legend">
+              <span><i style="background:#fde047"></i>You / Gate</span>
+              <span><i style="background:#d97706"></i>Bridge</span>
+              <span><i style="background:#38bdf8"></i>Portal / Crystal</span>
+              <span><i style="background:#fb923c"></i>Breaker Switch</span>
+              <span><i style="background:#ef4444"></i>Phase Seal</span>
+              <span><i style="background:#0b1120;border:1px solid #334155"></i>Unexplored Fog</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

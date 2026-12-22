@@ -1,0 +1,573 @@
+import { COMBAT_CONFIG } from '../config/game.ts';
+import type {
+  DropEntity,
+  EnemyEntity,
+  PlayerEntity,
+  ProjectileEntity,
+} from '../types/entities.ts';
+import type { DungeonLocalState, PlayerState } from '../types/state.ts';
+import type { Direction } from '../types/world.ts';
+import { directionVector, type TileMap } from '../world/TileMap.ts';
+import {
+  moveEntityWithCollision,
+  resolveCardinalFacing,
+  updateLedgeHop,
+} from './Physics.ts';
+import { getEffectiveAttack, getEffectiveDefense } from './Progression.ts';
+
+let nextProjectileId = 1;
+
+export interface CombatCallbacks {
+  onEnemyDamaged: (enemy: EnemyEntity, damage: number) => void;
+  onEnemyKilled: (enemy: EnemyEntity) => void;
+  onPlayerDamaged: (damage: number) => void;
+  onDropCollected: (drop: DropEntity) => void;
+}
+
+export function facingToAngle(facing: Direction): number {
+  switch (facing) {
+    case 'right':
+      return 0;
+    case 'down':
+      return Math.PI / 2;
+    case 'left':
+      return Math.PI;
+    case 'up':
+      return -Math.PI / 2;
+  }
+}
+
+function shortestAngleDiff(a: number, b: number): number {
+  let diff = a - b;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return diff;
+}
+
+export function startMeleeAttack(player: PlayerEntity): boolean {
+  if (player.attack.active || player.hop.active || player.hitStunMs > 0) {
+    return false;
+  }
+  player.attack = {
+    active: true,
+    phase: 'windup',
+    timerMs: COMBAT_CONFIG.meleeWindupMs,
+    facing: player.facing,
+    hitEnemyIds: new Set<string>(),
+  };
+  return true;
+}
+
+export function updatePlayerAttack(
+  player: PlayerEntity,
+  playerState: PlayerState,
+  enemies: EnemyEntity[],
+  dtMs: number,
+  callbacks: CombatCallbacks,
+): void {
+  const atk = player.attack;
+  if (!atk.active) return;
+
+  atk.timerMs -= dtMs;
+
+  if (atk.phase === 'active') {
+    checkMeleeHits(player, playerState, enemies, callbacks);
+  }
+
+  if (atk.timerMs <= 0) {
+    if (atk.phase === 'windup') {
+      atk.phase = 'active';
+      atk.timerMs = COMBAT_CONFIG.meleeActiveMs;
+      checkMeleeHits(player, playerState, enemies, callbacks);
+    } else if (atk.phase === 'active') {
+      atk.phase = 'recovery';
+      atk.timerMs = COMBAT_CONFIG.meleeRecoveryMs;
+    } else {
+      atk.active = false;
+      atk.phase = 'idle';
+      atk.timerMs = 0;
+      atk.hitEnemyIds.clear();
+    }
+  }
+}
+
+function checkMeleeHits(
+  player: PlayerEntity,
+  playerState: PlayerState,
+  enemies: EnemyEntity[],
+  callbacks: CombatCallbacks,
+): void {
+  const swingCenterAngle = facingToAngle(player.attack.facing);
+  const effectiveAttack = getEffectiveAttack(playerState);
+
+  for (const enemy of enemies) {
+    if (enemy.hp <= 0) continue;
+    // Strict 2.5D elevation rule: entities on different z layers do not collide
+    if (enemy.z !== player.z) continue;
+    if (player.attack.hitEnemyIds.has(enemy.id)) continue;
+
+    const dx = enemy.x - player.x;
+    const dy = enemy.y - player.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > COMBAT_CONFIG.meleeRangePx + enemy.radius) continue;
+
+    const angleToEnemy = Math.atan2(dy, dx);
+    const angleDiff = Math.abs(shortestAngleDiff(angleToEnemy, swingCenterAngle));
+    // Allow close-range overlap even if slightly off-angle
+    if (dist > enemy.radius + 6 && angleDiff > COMBAT_CONFIG.meleeArcHalfAngleRad) {
+      continue;
+    }
+
+    player.attack.hitEnemyIds.add(enemy.id);
+    applyDamageToEnemy(enemy, effectiveAttack, player.x, player.y, callbacks);
+  }
+}
+
+export type FireBeamResult = 'fired' | 'insufficient_nanites' | 'cooldown' | 'not_beam_weapon';
+
+/**
+ * Fires a high-velocity collimated particle beam when a particle_beam weapon is equipped,
+ * consuming pressurized nanite fuel per shot (INV-PHYS-02).
+ */
+export function fireParticleBeam(
+  player: PlayerEntity,
+  playerState: PlayerState,
+  projectiles: ProjectileEntity[],
+): FireBeamResult {
+  const weapon = playerState.equipment.weapon;
+  if (!weapon || weapon.weaponKind !== 'particle_beam') {
+    return 'not_beam_weapon';
+  }
+  if (player.hop.active || player.hitStunMs > 0 || player.beamCooldownMs > 0) {
+    return 'cooldown';
+  }
+
+  const cost = weapon.naniteCost ?? COMBAT_CONFIG.particleBeamDefaultNaniteCost;
+  if (playerState.naniteFuel < cost) {
+    return 'insufficient_nanites';
+  }
+
+  playerState.naniteFuel = Math.max(0, playerState.naniteFuel - cost);
+
+  const { dx, dy } = directionVector(player.facing);
+  const damage = Math.max(4, getEffectiveAttack(playerState));
+
+  projectiles.push({
+    id: `proj_${nextProjectileId++}`,
+    kind: 'particle_beam',
+    owner: 'player',
+    x: player.x + dx * 13,
+    y: player.y + dy * 13,
+    vx: dx * COMBAT_CONFIG.particleBeamSpeed,
+    vy: dy * COMBAT_CONFIG.particleBeamSpeed,
+    z: player.z,
+    radius: 6,
+    damage,
+    distanceTraveled: 0,
+    maxDistance: COMBAT_CONFIG.particleBeamMaxDistance,
+    returning: false,
+    spinAngle: Math.atan2(dy, dx),
+    hitEnemyIds: new Set<string>(),
+    alive: true,
+  });
+
+  player.beamCooldownMs = COMBAT_CONFIG.particleBeamCooldownMs;
+  return 'fired';
+}
+
+export function launchBoomerang(
+  player: PlayerEntity,
+  playerState: PlayerState,
+  projectiles: ProjectileEntity[],
+): boolean {
+  if (player.hop.active || player.hitStunMs > 0 || player.boomerangCooldownMs > 0) {
+    return false;
+  }
+  // Keep at most one active player boomerang at a time for classic Zelda feel
+  if (projectiles.some((p) => p.alive && p.owner === 'player' && p.kind === 'boomerang')) {
+    return false;
+  }
+
+  const { dx, dy } = directionVector(player.facing);
+  const damage = Math.max(
+    2,
+    Math.round(getEffectiveAttack(playerState) * COMBAT_CONFIG.boomerangDamageMultiplier),
+  );
+
+  projectiles.push({
+    id: `proj_${nextProjectileId++}`,
+    kind: 'boomerang',
+    owner: 'player',
+    x: player.x + dx * 12,
+    y: player.y + dy * 12,
+    vx: dx * COMBAT_CONFIG.boomerangSpeed,
+    vy: dy * COMBAT_CONFIG.boomerangSpeed,
+    z: player.z,
+    radius: 7,
+    damage,
+    distanceTraveled: 0,
+    maxDistance: COMBAT_CONFIG.boomerangMaxDistance,
+    returning: false,
+    spinAngle: 0,
+    hitEnemyIds: new Set<string>(),
+    alive: true,
+  });
+
+  player.boomerangCooldownMs = COMBAT_CONFIG.boomerangCooldownMs;
+  return true;
+}
+
+export function updateProjectiles(
+  projectiles: ProjectileEntity[],
+  player: PlayerEntity,
+  enemies: EnemyEntity[],
+  drops: DropEntity[],
+  map: TileMap,
+  dungeonState: DungeonLocalState,
+  dt: number,
+  callbacks: CombatCallbacks,
+  playerKeyTools: readonly string[] = [],
+): void {
+  for (const proj of projectiles) {
+    if (!proj.alive) continue;
+
+    if (proj.kind === 'particle_beam') {
+      const stepX = proj.vx * dt;
+      const stepY = proj.vy * dt;
+      const nextX = proj.x + stepX;
+      const nextY = proj.y + stepY;
+
+      const { tx, ty } = map.worldToTile(nextX, nextY);
+      const cell = map.getTile(tx, ty, proj.z);
+      const hitSolid =
+        !map.inBounds(tx, ty) ||
+        cell.kind === 'wall' ||
+        cell.kind === 'cliff' ||
+        cell.kind === 'pillar' ||
+        cell.kind === 'building' ||
+        cell.kind === 'crystal' ||
+        (cell.kind === 'door' &&
+          cell.door &&
+          !map.isDoorOpen(
+            cell.door.doorId,
+            cell.door.dungeonId,
+            dungeonState,
+            cell.door.requiredSwitchId,
+            cell.door.requiredKeyTool,
+            playerKeyTools,
+            cell.door.requiresMiniBossDefeated,
+          ));
+
+      if (hitSolid) {
+        proj.alive = false;
+        continue;
+      }
+
+      proj.x = nextX;
+      proj.y = nextY;
+      proj.distanceTraveled += Math.hypot(stepX, stepY);
+      if (proj.distanceTraveled >= proj.maxDistance) {
+        proj.alive = false;
+        continue;
+      }
+
+      // Piercing collimated particle beam hits enemies along the same z layer
+      for (const enemy of enemies) {
+        if (enemy.hp <= 0 || enemy.z !== proj.z) continue;
+        if (proj.hitEnemyIds.has(enemy.id)) continue;
+        const dist = Math.hypot(enemy.x - proj.x, enemy.y - proj.y);
+        if (dist <= enemy.radius + proj.radius + 2) {
+          proj.hitEnemyIds.add(enemy.id);
+          applyDamageToEnemy(enemy, proj.damage, proj.x - proj.vx * 0.05, proj.y - proj.vy * 0.05, callbacks);
+        }
+      }
+      continue;
+    }
+
+    proj.spinAngle += dt * 18;
+
+    if (!proj.returning) {
+      const stepX = proj.vx * dt;
+      const stepY = proj.vy * dt;
+      const nextX = proj.x + stepX;
+      const nextY = proj.y + stepY;
+
+      const { tx, ty } = map.worldToTile(nextX, nextY);
+      const cell = map.getTile(tx, ty, proj.z);
+      const hitWall =
+        cell.kind === 'wall' ||
+        cell.kind === 'cliff' ||
+        cell.kind === 'pillar' ||
+        (cell.kind === 'door' &&
+          cell.door &&
+          !map.isDoorOpen(
+            cell.door.doorId,
+            cell.door.dungeonId,
+            dungeonState,
+            cell.door.requiredSwitchId,
+            cell.door.requiredKeyTool,
+            playerKeyTools,
+            cell.door.requiresMiniBossDefeated,
+          ));
+
+      if (hitWall || !map.inBounds(tx, ty)) {
+        proj.returning = true;
+        proj.hitEnemyIds.clear();
+      } else {
+        proj.x = nextX;
+        proj.y = nextY;
+        proj.distanceTraveled += Math.hypot(stepX, stepY);
+        if (proj.distanceTraveled >= proj.maxDistance) {
+          proj.returning = true;
+          proj.hitEnemyIds.clear();
+        }
+      }
+    } else {
+      const dx = player.x - proj.x;
+      const dy = player.y - proj.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= player.radius + proj.radius + 4) {
+        proj.alive = false;
+        continue;
+      }
+      const returnSpeed = COMBAT_CONFIG.boomerangSpeed * 1.15;
+      proj.vx = (dx / dist) * returnSpeed;
+      proj.vy = (dy / dist) * returnSpeed;
+      proj.x += proj.vx * dt;
+      proj.y += proj.vy * dt;
+    }
+
+    // Hit enemies on the SAME z layer
+    for (const enemy of enemies) {
+      if (enemy.hp <= 0 || enemy.z !== proj.z) continue;
+      if (proj.hitEnemyIds.has(enemy.id)) continue;
+
+      const dist = Math.hypot(enemy.x - proj.x, enemy.y - proj.y);
+      if (dist <= enemy.radius + proj.radius) {
+        proj.hitEnemyIds.add(enemy.id);
+        applyDamageToEnemy(enemy, proj.damage, proj.x, proj.y, callbacks);
+        if (!proj.returning) {
+          proj.returning = true;
+        }
+      }
+    }
+
+    // Classic Zelda touch: boomerang scoops up drops on the SAME z layer!
+    for (const drop of drops) {
+      if (drop.collected || drop.z !== proj.z) continue;
+      const dist = Math.hypot(drop.x - proj.x, drop.y - proj.y);
+      if (dist <= proj.radius + 12) {
+        callbacks.onDropCollected(drop);
+      }
+    }
+  }
+}
+
+export function applyDamageToEnemy(
+  enemy: EnemyEntity,
+  rawAttack: number,
+  sourceX: number,
+  sourceY: number,
+  callbacks: CombatCallbacks,
+): void {
+  const damage = Math.max(1, rawAttack - enemy.defense);
+  enemy.hp = Math.max(0, enemy.hp - damage);
+  enemy.hitFlashMs = COMBAT_CONFIG.enemyHitFlashMs;
+  enemy.hitStunMs = COMBAT_CONFIG.enemyHitStunMs;
+
+  // Knockback away from attacker
+  const dx = enemy.x - sourceX;
+  const dy = enemy.y - sourceY;
+  const dist = Math.hypot(dx, dy) || 1;
+  enemy.knockbackVx = (dx / dist) * COMBAT_CONFIG.enemyKnockbackSpeed;
+  enemy.knockbackVy = (dy / dist) * COMBAT_CONFIG.enemyKnockbackSpeed;
+
+  // Interrupt telegraph/lunge on hit
+  if (enemy.aiState === 'telegraph' || enemy.aiState === 'lunge') {
+    enemy.aiState = 'recover';
+    enemy.stateTimerMs = 260;
+  }
+
+  callbacks.onEnemyDamaged(enemy, damage);
+  if (enemy.hp <= 0) {
+    callbacks.onEnemyKilled(enemy);
+  }
+}
+
+export function updateEnemies(
+  enemies: EnemyEntity[],
+  player: PlayerEntity,
+  playerState: PlayerState,
+  map: TileMap,
+  dungeonState: DungeonLocalState,
+  dt: number,
+  dtMs: number,
+  callbacks: CombatCallbacks,
+): void {
+  for (const enemy of enemies) {
+    if (enemy.hp <= 0) continue;
+
+    enemy.animTime += dt;
+    if (enemy.hitFlashMs > 0) enemy.hitFlashMs = Math.max(0, enemy.hitFlashMs - dtMs);
+
+    if (enemy.hop.active) {
+      updateLedgeHop(enemy, dt);
+      continue;
+    }
+
+    // Knockback + hit-stun
+    if (enemy.hitStunMs > 0) {
+      enemy.hitStunMs = Math.max(0, enemy.hitStunMs - dtMs);
+      moveEntityWithCollision(
+        enemy,
+        enemy.knockbackVx * dt,
+        enemy.knockbackVy * dt,
+        map,
+        dungeonState,
+      );
+      enemy.knockbackVx *= 0.86;
+      enemy.knockbackVy *= 0.86;
+      continue;
+    }
+
+    const sameLayer = enemy.z === player.z && !player.hop.active;
+    const toPlayerX = player.x - enemy.x;
+    const toPlayerY = player.y - enemy.y;
+    const distToPlayer = Math.hypot(toPlayerX, toPlayerY);
+
+    switch (enemy.aiState) {
+      case 'patrol': {
+        if (sameLayer && distToPlayer <= COMBAT_CONFIG.enemyAggroRangePx) {
+          enemy.aiState = 'chase';
+          break;
+        }
+
+        if (enemy.patrolWaitMs > 0) {
+          enemy.patrolWaitMs -= dtMs;
+          enemy.vx = 0;
+          enemy.vy = 0;
+          break;
+        }
+
+        const pdx = enemy.patrolTargetX - enemy.x;
+        const pdy = enemy.patrolTargetY - enemy.y;
+        const pdist = Math.hypot(pdx, pdy);
+        if (pdist < 6) {
+          pickNextPatrolTarget(enemy);
+          enemy.patrolWaitMs = 550;
+          break;
+        }
+
+        const dirX = pdx / pdist;
+        const dirY = pdy / pdist;
+        enemy.vx = dirX * enemy.speed * 0.55;
+        enemy.vy = dirY * enemy.speed * 0.55;
+        enemy.facing = resolveCardinalFacing(dirX, dirY, enemy.facing);
+
+        const res = moveEntityWithCollision(
+          enemy,
+          enemy.vx * dt,
+          enemy.vy * dt,
+          map,
+          dungeonState,
+        );
+        if (res.blockedX || res.blockedY) {
+          pickNextPatrolTarget(enemy);
+        }
+        break;
+      }
+
+      case 'chase': {
+        if (!sameLayer || distToPlayer > COMBAT_CONFIG.enemyAggroRangePx * 1.45) {
+          enemy.aiState = 'patrol';
+          pickNextPatrolTarget(enemy);
+          break;
+        }
+
+        if (distToPlayer <= COMBAT_CONFIG.enemyAttackRangePx) {
+          enemy.aiState = 'telegraph';
+          enemy.stateTimerMs = COMBAT_CONFIG.enemyTelegraphMs;
+          const norm = distToPlayer || 1;
+          enemy.lungeDirX = toPlayerX / norm;
+          enemy.lungeDirY = toPlayerY / norm;
+          enemy.facing = resolveCardinalFacing(enemy.lungeDirX, enemy.lungeDirY, enemy.facing);
+          enemy.vx = 0;
+          enemy.vy = 0;
+          break;
+        }
+
+        const norm = distToPlayer || 1;
+        const dirX = toPlayerX / norm;
+        const dirY = toPlayerY / norm;
+        enemy.vx = dirX * enemy.speed;
+        enemy.vy = dirY * enemy.speed;
+        enemy.facing = resolveCardinalFacing(dirX, dirY, enemy.facing);
+
+        moveEntityWithCollision(enemy, enemy.vx * dt, enemy.vy * dt, map, dungeonState);
+        break;
+      }
+
+      case 'telegraph': {
+        enemy.stateTimerMs -= dtMs;
+        if (sameLayer && distToPlayer > 1) {
+          enemy.lungeDirX = toPlayerX / distToPlayer;
+          enemy.lungeDirY = toPlayerY / distToPlayer;
+          enemy.facing = resolveCardinalFacing(enemy.lungeDirX, enemy.lungeDirY, enemy.facing);
+        }
+        if (enemy.stateTimerMs <= 0) {
+          enemy.aiState = 'lunge';
+          enemy.stateTimerMs = COMBAT_CONFIG.enemyLungeMs;
+        }
+        break;
+      }
+
+      case 'lunge': {
+        enemy.stateTimerMs -= dtMs;
+        enemy.vx = enemy.lungeDirX * COMBAT_CONFIG.enemyLungeSpeed;
+        enemy.vy = enemy.lungeDirY * COMBAT_CONFIG.enemyLungeSpeed;
+        moveEntityWithCollision(enemy, enemy.vx * dt, enemy.vy * dt, map, dungeonState);
+
+        if (enemy.stateTimerMs <= 0) {
+          enemy.aiState = 'recover';
+          enemy.stateTimerMs = COMBAT_CONFIG.enemyRecoverMs;
+          enemy.vx = 0;
+          enemy.vy = 0;
+        }
+        break;
+      }
+
+      case 'recover': {
+        enemy.stateTimerMs -= dtMs;
+        if (enemy.stateTimerMs <= 0) {
+          enemy.aiState = sameLayer ? 'chase' : 'patrol';
+        }
+        break;
+      }
+    }
+
+    // Contact damage against player (STRICTLY same z layer, not mid-hop, not in i-frames)
+    if (sameLayer && player.iFramesMs <= 0 && playerState.stats.hp > 0) {
+      const contactDist = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+      if (contactDist < player.radius + enemy.radius - 1) {
+        const damage = Math.max(1, enemy.attack - getEffectiveDefense(playerState));
+        playerState.stats.hp = Math.max(0, playerState.stats.hp - damage);
+        player.iFramesMs = COMBAT_CONFIG.playerIFramesMs;
+        player.hitStunMs = COMBAT_CONFIG.playerHitStunMs;
+
+        const norm = contactDist || 1;
+        player.knockbackVx = ((player.x - enemy.x) / norm) * COMBAT_CONFIG.playerKnockbackSpeed;
+        player.knockbackVy = ((player.y - enemy.y) / norm) * COMBAT_CONFIG.playerKnockbackSpeed;
+
+        callbacks.onPlayerDamaged(damage);
+      }
+    }
+  }
+}
+
+function pickNextPatrolTarget(enemy: EnemyEntity): void {
+  const angle = Math.random() * Math.PI * 2;
+  const dist = Math.random() * enemy.patrolRadiusPx;
+  enemy.patrolTargetX = enemy.spawnX + Math.cos(angle) * dist;
+  enemy.patrolTargetY = enemy.spawnY + Math.sin(angle) * dist;
+}
