@@ -666,10 +666,75 @@ export class Renderer {
 
     switch (cell.kind) {
       case 'ground': {
-        drawBaseGround();
+        if (cell.variant === 9) {
+          const craterImg = getTerrainTile('crater_basalt');
+          if (craterImg) {
+            ctx.drawImage(craterImg, px, py, TILE_SIZE, TILE_SIZE);
+          } else {
+            ctx.fillStyle = '#27272a';
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = '#ea580c';
+            ctx.fillRect(px + 10, py + 12, 4, 4);
+          }
+        } else {
+          drawBaseGround();
+        }
 
         if (z > 0) {
           this.drawPlateauEdgeRim(ctx, map, tx, ty, z, px, py);
+        }
+        break;
+      }
+
+      case 'bush_hedge': {
+        const hedgeImg = getTerrainTile('bush_hedge');
+        if (hedgeImg) {
+          ctx.drawImage(hedgeImg, px, py, TILE_SIZE, TILE_SIZE);
+        } else {
+          ctx.fillStyle = '#3f4f22';
+          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+          ctx.fillStyle = '#5c6e2c';
+          ctx.fillRect(px + 3, py + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+        }
+        break;
+      }
+
+      case 'farm_fence': {
+        drawBaseGround();
+        const fenceImg = getTerrainTile('farm_fence');
+        if (fenceImg) {
+          ctx.drawImage(fenceImg, px, py, TILE_SIZE, TILE_SIZE);
+        } else {
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(px, py + 12, TILE_SIZE, 6);
+          ctx.fillRect(px + 4, py + 4, 5, 22);
+          ctx.fillRect(px + 23, py + 4, 5, 22);
+        }
+        break;
+      }
+
+      case 'dock': {
+        const dockImg = getTerrainTile('dock_plank');
+        if (dockImg) {
+          ctx.drawImage(dockImg, px, py, TILE_SIZE, TILE_SIZE);
+        } else {
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+        }
+        break;
+      }
+
+      case 'rail_track': {
+        const railImg = getTerrainTile(cell.variant === 1 ? 'rail_track_broken' : 'rail_track_h');
+        if (railImg) {
+          ctx.drawImage(railImg, px, py, TILE_SIZE, TILE_SIZE);
+        } else {
+          drawBaseGround();
+          ctx.fillStyle = cell.variant === 1 ? '#b45309' : '#94a3b8';
+          ctx.fillRect(px, py + 8, TILE_SIZE, 3);
+          ctx.fillRect(px, py + 21, TILE_SIZE, 3);
         }
         break;
       }

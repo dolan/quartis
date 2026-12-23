@@ -8,7 +8,7 @@ import type {
   EquipmentItem,
   PlayerState,
 } from '../types/state.ts';
-import type { Elevation } from '../types/world.ts';
+import type { BountyQuestDef, Elevation } from '../types/world.ts';
 
 let nextDropId = 1;
 
@@ -124,6 +124,10 @@ export function createInitialPlayerState(avatar: 'male' | 'female' = 'male'): Pl
     foodInventory: {},
     naniteFuel: 50,
     railgunCharge: 100,
+    worldFlags: [],
+    enemyKills: {},
+    surveyTowersPinged: [],
+    completedQuests: [],
   };
 }
 
@@ -530,6 +534,23 @@ export function getTotalFoodCount(player: PlayerState): number {
   return total;
 }
 
+export type HomeBedRestResult =
+  | { ok: true; hpRestored: number }
+  | { ok: false; reason: 'already_full' };
+
+/**
+ * Free rest in the player's own bed (`int_player_quarters`): restores HP to 100%
+ * for 0 G, without refilling pressurized nanite canisters or Railgun capacitor charge.
+ */
+export function restInHomeBed(player: PlayerState): HomeBedRestResult {
+  const missing = Math.max(0, player.stats.maxHp - player.stats.hp);
+  if (missing <= 0) {
+    return { ok: false, reason: 'already_full' };
+  }
+  player.stats.hp = player.stats.maxHp;
+  return { ok: true, hpRestored: missing };
+}
+
 export type RefuelStayResult =
   | { ok: true; cost: number; hpRestored: number; fuelRestored: number }
   | { ok: false; reason: 'insufficient_gold' | 'already_full'; requiredGold?: number };
@@ -572,4 +593,104 @@ export function payForRailgunRecharge(player: PlayerState, cost: number): Railgu
   player.gold -= cost;
   player.railgunCharge = 100;
   return { ok: true, cost, chargeRestored: missing };
+}
+
+export type OrbSynthesisResult =
+  | { ok: true; meteorsSpent: number; nanitesSpent: number; totalOrbs: number }
+  | { ok: false; reason: 'insufficient_meteors' | 'insufficient_nanites'; needed: number };
+
+/**
+ * Orb Factory synthesis (only 2 factories in Terresla, on opposite sides of the continent):
+ * Compresses 5 Meteors + 15% pressurized nanite fuel into 1 Astral Orb.
+ */
+export function synthesizeAstralOrb(player: PlayerState): OrbSynthesisResult {
+  const meteorCost = 5;
+  const naniteCost = 15;
+  if (player.rareDrops.meteors < meteorCost) {
+    return { ok: false, reason: 'insufficient_meteors', needed: meteorCost };
+  }
+  if (player.naniteFuel < naniteCost) {
+    return { ok: false, reason: 'insufficient_nanites', needed: naniteCost };
+  }
+  player.rareDrops.meteors -= meteorCost;
+  player.naniteFuel = Math.max(0, player.naniteFuel - naniteCost);
+  player.rareDrops.astralOrbs += 1;
+  return {
+    ok: true,
+    meteorsSpent: meteorCost,
+    nanitesSpent: naniteCost,
+    totalOrbs: player.rareDrops.astralOrbs,
+  };
+}
+
+export type WorldRepairResult =
+  | { ok: true; flagId: string }
+  | {
+      ok: false;
+      reason: 'already_done' | 'insufficient_nanites' | 'insufficient_orbs' | 'insufficient_meteors';
+      needed?: number;
+    };
+
+/**
+ * Repairs world infrastructure (ferry boat, river docks, railroad segments, Matter Printer vats)
+ * using nanites, Astral Orbs, and/or Meteors, recording the permanent flag in `worldFlags`.
+ */
+export function tryWorldRepair(
+  player: PlayerState,
+  flagId: string,
+  costs: { nanites?: number; orbs?: number; meteors?: number },
+): WorldRepairResult {
+  if (player.worldFlags.includes(flagId)) {
+    return { ok: false, reason: 'already_done' };
+  }
+  const naniteCost = costs.nanites ?? 0;
+  const orbCost = costs.orbs ?? 0;
+  const meteorCost = costs.meteors ?? 0;
+  if (player.naniteFuel < naniteCost) {
+    return { ok: false, reason: 'insufficient_nanites', needed: naniteCost };
+  }
+  if (player.rareDrops.astralOrbs < orbCost) {
+    return { ok: false, reason: 'insufficient_orbs', needed: orbCost };
+  }
+  if (player.rareDrops.meteors < meteorCost) {
+    return { ok: false, reason: 'insufficient_meteors', needed: meteorCost };
+  }
+  player.naniteFuel = Math.max(0, player.naniteFuel - naniteCost);
+  player.rareDrops.astralOrbs -= orbCost;
+  player.rareDrops.meteors -= meteorCost;
+  player.worldFlags.push(flagId);
+  return { ok: true, flagId };
+}
+
+export function recordEnemyKill(player: PlayerState, archetype: string): number {
+  const next = (player.enemyKills[archetype] ?? 0) + 1;
+  player.enemyKills[archetype] = next;
+  return next;
+}
+
+export type BountyClaimResult =
+  | { ok: true; rewardOrbs: number; rewardMeteors: number; rewardGold: number }
+  | { ok: false; reason: 'already_completed' | 'incomplete'; currentKills: number; targetCount: number };
+
+export function tryClaimBountyQuest(
+  player: PlayerState,
+  bounty: BountyQuestDef,
+): BountyClaimResult {
+  const currentKills = player.enemyKills[bounty.targetArchetype] ?? 0;
+  if (player.completedQuests.includes(bounty.id)) {
+    return { ok: false, reason: 'already_completed', currentKills, targetCount: bounty.targetCount };
+  }
+  if (currentKills < bounty.targetCount) {
+    return { ok: false, reason: 'incomplete', currentKills, targetCount: bounty.targetCount };
+  }
+  player.completedQuests.push(bounty.id);
+  player.rareDrops.astralOrbs += bounty.rewardOrbs;
+  player.rareDrops.meteors += bounty.rewardMeteors;
+  player.gold += bounty.rewardGold;
+  return {
+    ok: true,
+    rewardOrbs: bounty.rewardOrbs,
+    rewardMeteors: bounty.rewardMeteors,
+    rewardGold: bounty.rewardGold,
+  };
 }

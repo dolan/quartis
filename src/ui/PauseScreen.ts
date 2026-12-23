@@ -416,6 +416,18 @@ export class PauseScreen {
           <h3>${t('inv.section.salvage')}</h3>
           <div class="inv-chips">${salvageHtml}</div>
         </section>
+
+        <section class="inv-card">
+          <h3>Frontier Infrastructure &amp; Side Quests</h3>
+          <div class="inv-stats-grid">
+            <div class="inv-kv"><span>Survey Towers</span><strong class="teal">${p.surveyTowersPinged.length} / 6</strong></div>
+            <div class="inv-kv"><span>River Ferry Skiff</span><strong class="${p.worldFlags.includes('boat_repaired') ? 'green' : 'muted'}">${p.worldFlags.includes('boat_repaired') ? 'REPAIRED' : 'BROKEN'}</strong></div>
+            <div class="inv-kv"><span>Colonial Railroad</span><strong class="amber">${['rail_seg_1', 'rail_seg_2', 'rail_seg_3'].filter((f) => p.worldFlags.includes(f)).length} / 3</strong></div>
+            <div class="inv-kv"><span>Breadbasket Grazers</span><strong class="green">${['grazer_1', 'grazer_2', 'grazer_3', 'grazer_4', 'grazer_5'].filter((f) => p.worldFlags.includes(f)).length} / 5</strong></div>
+            <div class="inv-kv"><span>Bounties Claimed</span><strong class="amber">${p.completedQuests.length}</strong></div>
+            <div class="inv-kv"><span>Railgun Cell</span><strong class="orange">${Math.round(p.railgunCharge)}%</strong></div>
+          </div>
+        </section>
       </div>
     `;
 

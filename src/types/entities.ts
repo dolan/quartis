@@ -1,4 +1,12 @@
-import type { Direction, Elevation, EnemySpawn, NpcInteractionMode, NpcRole, ReadableKind } from './world.ts';
+import type {
+  BountyQuestDef,
+  Direction,
+  Elevation,
+  EnemySpawn,
+  NpcInteractionMode,
+  NpcRole,
+  ReadableKind,
+} from './world.ts';
 import type { EquipmentItem } from './state.ts';
 
 export interface HopState {
@@ -84,6 +92,8 @@ export interface EnemyEntity {
   hop: HopState;
   animTime: number;
   isMiniBoss?: boolean;
+  isMainBoss?: boolean;
+  isFlying?: boolean;
   weaponDrop?: EquipmentItem;
   /** If non-empty, only attacks made with one of these weapon IDs can damage this enemy. */
   vulnerableWeaponIds?: string[];
@@ -115,6 +125,10 @@ export interface NpcEntity {
   animTime: number;
   villageId?: 'locksmouth' | 'weirs_edge' | 'cinderstep' | 'karstwatch';
   dialogue: string;
+  flagId?: string;
+  dockId?: 'west' | 'east' | 'south';
+  railSegmentId?: 'rail_seg_1' | 'rail_seg_2' | 'rail_seg_3';
+  bountyQuest?: BountyQuestDef;
 }
 
 export interface ReadableEntity {

@@ -46,6 +46,10 @@ export interface PlayerState {
   foodInventory: Record<string, number>; // Carryable Field Kitchen dishes for healing in battle
   naniteFuel: number; // Pressurized nanite canisters (0..100)
   railgunCharge: number; // Expensive high-voltage railgun capacitor cell (0..100)
+  worldFlags: string[]; // Persistent world repair/quest flags (boat, docks, railroad, grazers, vats)
+  enemyKills: Record<string, number>; // Per-archetype kill tallies for NPC bounty contracts
+  surveyTowersPinged: string[]; // Activated Colonial Survey Tower IDs
+  completedQuests: string[]; // Completed side quests / bounty contract IDs
 }
 
 export interface DungeonProgress {

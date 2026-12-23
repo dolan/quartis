@@ -37,6 +37,7 @@ export function resolveEnemyDamageKind(enemy: EnemyEntity): PlayerDamageKind {
   if (
     enemy.archetype === 'kiln_drone' ||
     enemy.archetype === 'karst_sentinel' ||
+    enemy.archetype === 'magneto_skimmer' ||
     enemy.weaponDrop?.weaponKind === 'particle_beam'
   ) {
     return 'beam';
@@ -44,7 +45,8 @@ export function resolveEnemyDamageKind(enemy: EnemyEntity): PlayerDamageKind {
   if (
     enemy.archetype === 'stalker' ||
     enemy.archetype === 'basin_leviathan' ||
-    enemy.archetype === 'basalt_mite'
+    enemy.archetype === 'basalt_mite' ||
+    enemy.archetype === 'amber_wing'
   ) {
     return 'bite';
   }
@@ -644,22 +646,45 @@ export function updateEnemies(
     // Knockback + hit-stun
     if (enemy.hitStunMs > 0) {
       enemy.hitStunMs = Math.max(0, enemy.hitStunMs - dtMs);
-      moveEntityWithCollision(
-        enemy,
-        enemy.knockbackVx * dt,
-        enemy.knockbackVy * dt,
-        map,
-        dungeonState,
-      );
+      if (enemy.isFlying) {
+        enemy.x = Math.max(16, Math.min(map.pixelWidth - 16, enemy.x + enemy.knockbackVx * dt));
+        enemy.y = Math.max(16, Math.min(map.pixelHeight - 16, enemy.y + enemy.knockbackVy * dt));
+      } else {
+        moveEntityWithCollision(
+          enemy,
+          enemy.knockbackVx * dt,
+          enemy.knockbackVy * dt,
+          map,
+          dungeonState,
+        );
+      }
       enemy.knockbackVx *= 0.86;
       enemy.knockbackVy *= 0.86;
       continue;
     }
 
-    const sameLayer = enemy.z === player.z && !player.hop.active;
     const toPlayerX = player.x - enemy.x;
     const toPlayerY = player.y - enemy.y;
     const distToPlayer = Math.hypot(toPlayerX, toPlayerY);
+
+    // Flying enemies swoop across z-levels to engage the player!
+    if (enemy.isFlying && distToPlayer <= COMBAT_CONFIG.enemyAggroRangePx * 1.25) {
+      enemy.z = player.z;
+    }
+    const sameLayer = (enemy.isFlying || enemy.z === player.z) && !player.hop.active;
+
+    const moveEnemy = (dx: number, dy: number): { blockedX: boolean; blockedY: boolean } => {
+      if (enemy.isFlying) {
+        const nextX = Math.max(18, Math.min(map.pixelWidth - 18, enemy.x + dx));
+        const nextY = Math.max(18, Math.min(map.pixelHeight - 18, enemy.y + dy));
+        const blockedX = nextX === enemy.x && dx !== 0;
+        const blockedY = nextY === enemy.y && dy !== 0;
+        enemy.x = nextX;
+        enemy.y = nextY;
+        return { blockedX, blockedY };
+      }
+      return moveEntityWithCollision(enemy, dx, dy, map, dungeonState);
+    };
 
     switch (enemy.aiState) {
       case 'patrol': {
@@ -690,13 +715,7 @@ export function updateEnemies(
         enemy.vy = dirY * enemy.speed * 0.55;
         enemy.facing = resolveCardinalFacing(dirX, dirY, enemy.facing);
 
-        const res = moveEntityWithCollision(
-          enemy,
-          enemy.vx * dt,
-          enemy.vy * dt,
-          map,
-          dungeonState,
-        );
+        const res = moveEnemy(enemy.vx * dt, enemy.vy * dt);
         if (res.blockedX || res.blockedY) {
           pickNextPatrolTarget(enemy);
         }
@@ -712,7 +731,9 @@ export function updateEnemies(
 
         if (distToPlayer <= COMBAT_CONFIG.enemyAttackRangePx) {
           enemy.aiState = 'telegraph';
-          enemy.stateTimerMs = COMBAT_CONFIG.enemyTelegraphMs;
+          enemy.stateTimerMs = enemy.isMainBoss
+            ? Math.round(COMBAT_CONFIG.enemyTelegraphMs * 0.8)
+            : COMBAT_CONFIG.enemyTelegraphMs;
           const norm = distToPlayer || 1;
           enemy.lungeDirX = toPlayerX / norm;
           enemy.lungeDirY = toPlayerY / norm;
@@ -729,7 +750,7 @@ export function updateEnemies(
         enemy.vy = dirY * enemy.speed;
         enemy.facing = resolveCardinalFacing(dirX, dirY, enemy.facing);
 
-        moveEntityWithCollision(enemy, enemy.vx * dt, enemy.vy * dt, map, dungeonState);
+        moveEnemy(enemy.vx * dt, enemy.vy * dt);
         break;
       }
 
@@ -742,20 +763,25 @@ export function updateEnemies(
         }
         if (enemy.stateTimerMs <= 0) {
           enemy.aiState = 'lunge';
-          enemy.stateTimerMs = COMBAT_CONFIG.enemyLungeMs;
+          enemy.stateTimerMs = enemy.isMainBoss
+            ? Math.round(COMBAT_CONFIG.enemyLungeMs * 1.2)
+            : COMBAT_CONFIG.enemyLungeMs;
         }
         break;
       }
 
       case 'lunge': {
         enemy.stateTimerMs -= dtMs;
-        enemy.vx = enemy.lungeDirX * COMBAT_CONFIG.enemyLungeSpeed;
-        enemy.vy = enemy.lungeDirY * COMBAT_CONFIG.enemyLungeSpeed;
-        moveEntityWithCollision(enemy, enemy.vx * dt, enemy.vy * dt, map, dungeonState);
+        const lungeMult = enemy.isMainBoss ? 1.18 : 1;
+        enemy.vx = enemy.lungeDirX * COMBAT_CONFIG.enemyLungeSpeed * lungeMult;
+        enemy.vy = enemy.lungeDirY * COMBAT_CONFIG.enemyLungeSpeed * lungeMult;
+        moveEnemy(enemy.vx * dt, enemy.vy * dt);
 
         if (enemy.stateTimerMs <= 0) {
           enemy.aiState = 'recover';
-          enemy.stateTimerMs = COMBAT_CONFIG.enemyRecoverMs;
+          enemy.stateTimerMs = enemy.isMainBoss
+            ? Math.round(COMBAT_CONFIG.enemyRecoverMs * 0.72)
+            : COMBAT_CONFIG.enemyRecoverMs;
           enemy.vx = 0;
           enemy.vy = 0;
         }

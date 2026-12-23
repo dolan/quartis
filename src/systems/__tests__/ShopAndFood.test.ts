@@ -11,6 +11,7 @@ import {
   eatFoodItem,
   getTotalFoodCount,
   payForRefuelStay,
+  restInHomeBed,
 } from '../Progression.ts';
 import { createMapById } from '../../world/WorldRegistry.ts';
 
@@ -105,5 +106,27 @@ describe('Field Kitchen Shop, Carryable Food & Area-Scaled Refuel Stations', () 
     // Refuses to double-charge if already at 100% HP and 100% Fuel
     expect(payForRefuelStay(p, 36)).toEqual({ ok: false, reason: 'already_full' });
     expect(p.gold).toBe(14);
+  });
+
+  it('lets the player rest in their own bed for free, restoring HP without restoring nanites or railgun charge', () => {
+    const quarters = createMapById('int_player_quarters');
+    const bed = (quarters.npcs ?? []).find((n) => n.id === 'int_quarters_cot');
+    expect(bed?.role).toBe('home_bed');
+
+    const p = createInitialPlayerState('male');
+    p.stats.hp = 9;
+    p.naniteFuel = 24;
+    p.railgunCharge = 50;
+    p.gold = 0;
+
+    const rested = restInHomeBed(p);
+    expect(rested).toEqual({ ok: true, hpRestored: p.stats.maxHp - 9 });
+    expect(p.stats.hp).toBe(p.stats.maxHp);
+    expect(p.naniteFuel).toBe(24);
+    expect(p.railgunCharge).toBe(50);
+    expect(p.gold).toBe(0);
+
+    // Already at full HP -> no-op
+    expect(restInHomeBed(p)).toEqual({ ok: false, reason: 'already_full' });
   });
 });

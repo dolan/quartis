@@ -76,7 +76,7 @@ interface RawCell {
 const ATLAS_GRID: RawCell[][] = [
   // Row A (Far North: Shield Volcano Range, Scorched Ashlands, Rough Cinderstep, Dead Drop Highlands)
   [
-    { name: 'Northwest Crags', subtitle: 'Sheer Basalt Rim', biome: 'mountain', tier: 4, hasMesa: true },
+    { name: 'The Bolide Scar', subtitle: 'Impact Crater Basin • High-Yield Meteors', biome: 'mountain', tier: 5 },
     { name: 'Flank West Slope', subtitle: 'Volcanic Ascent', biome: 'mountain', tier: 4, hasMesa: true, hasBridge: true },
     { name: 'The Flank Summit', subtitle: 'Inactive Shield Volcano • The Blind', biome: 'mountain', tier: 4, landmark: 'flank_summit' },
     { name: 'Flank East Scree', subtitle: 'Basalt Ridges', biome: 'volcanic', tier: 4, hasMesa: true },

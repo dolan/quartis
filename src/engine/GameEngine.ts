@@ -1,4 +1,5 @@
 import {
+  BOLIDE_SCAR_DROP_TABLE,
   BOOSTED_DROP_TABLE,
   COMBAT_CONFIG,
   DEFAULT_DROP_TABLE,
@@ -63,12 +64,17 @@ import {
   getTotalFoodCount,
   payForRailgunRecharge,
   payForRefuelStay,
+  recordEnemyKill,
+  restInHomeBed,
   rollEnemyDrops,
   selectOwnedWeapon,
+  synthesizeAstralOrb,
   toggleDungeonSwitch,
   triggerDungeonSwitch,
+  tryClaimBountyQuest,
   tryPrintRecipe,
   tryUnlockDoor,
+  tryWorldRepair,
   type BuyFoodResult,
   type EatFoodResult,
   type RailgunRechargeResult,
@@ -100,6 +106,8 @@ import type { InputState } from '../types/input.ts';
 import type { DungeonLocalState, PlayerState } from '../types/state.ts';
 import type { Direction, Elevation } from '../types/world.ts';
 import { TileMap } from '../world/TileMap.ts';
+import { getSectorAt, getSectorById } from '../world/overworld/OverworldAtlas.ts';
+import { SECTOR_H, SECTOR_W } from '../world/overworld/sectorBuilder.ts';
 import { createMapById, DEFAULT_START_MAP_ID } from '../world/WorldRegistry.ts';
 
 let nextUiId = 1;
@@ -554,6 +562,8 @@ export class GameEngine {
           hop: createIdleHop(),
           animTime: Math.random() * 4,
           isMiniBoss: es.isMiniBoss,
+          isMainBoss: es.isMainBoss,
+          isFlying: es.isFlying,
           weaponDrop: es.weaponDrop,
           vulnerableWeaponIds: es.vulnerableWeaponIds,
           immunityHint: es.immunityHint,
@@ -587,6 +597,10 @@ export class GameEngine {
         animTime: Math.random() * 6,
         villageId: ns.villageId,
         dialogue: ns.dialogue,
+        flagId: ns.flagId,
+        dockId: ns.dockId,
+        railSegmentId: ns.railSegmentId,
+        bountyQuest: ns.bountyQuest,
       };
     });
 
@@ -1775,6 +1789,28 @@ export class GameEngine {
     };
 
     switch (npc.role) {
+      case 'home_bed': {
+        const res = restInHomeBed(this.playerState);
+        if (res.ok) {
+          this.sfx.play('heal_life');
+          this.spawnFloatingText(
+            this.player.x,
+            this.player.y,
+            this.player.z,
+            `+${res.hpRestored} HP (FREE REST)`,
+            '#4ade80',
+          );
+          openOrStream('Your Bed', npc.dialogue, '#4ade80');
+        } else {
+          openOrStream(
+            'Your Bed',
+            'Your HP is already full. (Rest here anytime for free HP — visit a Fuel Vendor for nanite canisters.)',
+            '#94a3b8',
+          );
+        }
+        break;
+      }
+
       case 'field_kitchen': {
         const areaMobLevel = getAreaMobLevel(this.map.data, this.enemies);
         const menu = getKitchenMenuForArea(areaMobLevel);
@@ -1820,9 +1856,270 @@ export class GameEngine {
         break;
       }
 
+      case 'orb_factory': {
+        const res = synthesizeAstralOrb(this.playerState);
+        if (res.ok) {
+          this.sfx.play('matter_printer_craft');
+          this.spawnFloatingText(this.player.x, this.player.y, this.player.z, '+1 ASTRAL ORB!', '#c084fc');
+          openOrStream(
+            'Orb Factory — Synthesized!',
+            `Compressed ${res.meteorsSpent}× Meteors + ${res.nanitesSpent}% Nanites into 1× Astral Orb (Now carrying ${res.totalOrbs} Orbs).`,
+            '#c084fc',
+          );
+        } else if (res.reason === 'insufficient_meteors') {
+          openOrStream(
+            'Orb Factory (5 Meteors → 1 Orb)',
+            `${npc.dialogue}\nNeed 5× Meteors (have ${this.playerState.rareDrops.meteors}) + 15% Nanite Fuel.`,
+            '#c084fc',
+          );
+        } else {
+          openOrStream(
+            'Orb Factory — Low Nanites',
+            `Need 15% Nanite Fuel (have ${Math.round(this.playerState.naniteFuel)}%) to run the crystal press.`,
+            '#f87171',
+          );
+        }
+        break;
+      }
+
+      case 'boat_dock': {
+        const boatRepaired = this.playerState.worldFlags.includes('boat_repaired');
+        if (npc.dockId === 'west' && !boatRepaired) {
+          const rep = tryWorldRepair(this.playerState, 'boat_repaired', { nanites: 60, orbs: 1 });
+          if (rep.ok) {
+            this.sfx.play('matter_printer_craft');
+            this.sfx.play('lattice_relay_ping');
+            this.pushToast('Ferry Skiff Repaired!', 'You can now cross the curving river forever between repaired docks!', '#38bdf8', 4600);
+            openOrStream(
+              'Ferry Skiff Repaired!',
+              'Hull sealed with nanites and an Astral Orb! Interact with this dock again anytime to ferry across the river.',
+              '#38bdf8',
+            );
+          } else {
+            openOrStream(
+              'Damaged Ferry Skiff',
+              `${npc.dialogue}\nRequires: 60% Nanites (have ${Math.round(this.playerState.naniteFuel)}%) + 1× Astral Orb (have ${this.playerState.rareDrops.astralOrbs}).`,
+              '#fb923c',
+            );
+          }
+          break;
+        }
+        if ((npc.dockId === 'east' || npc.dockId === 'south') && npc.flagId && !this.playerState.worldFlags.includes(npc.flagId)) {
+          const rep = tryWorldRepair(this.playerState, npc.flagId, { nanites: 40, meteors: 1 });
+          if (rep.ok) {
+            this.sfx.play('matter_printer_craft');
+            this.pushToast('River Dock Repaired!', 'This landing is now permanently linked to the river ferry!', '#38bdf8', 4000);
+            openOrStream('Dock Repaired!', 'Pilings welded! Interact again to board the ferry skiff.', '#38bdf8');
+          } else {
+            openOrStream(
+              npc.name,
+              `${npc.dialogue}\nRequires: 40% Nanites (have ${Math.round(this.playerState.naniteFuel)}%) + 1× Meteor (have ${this.playerState.rareDrops.meteors}).`,
+              '#fb923c',
+            );
+          }
+          break;
+        }
+        if (!boatRepaired) {
+          openOrStream(npc.name, 'Repair the Ferry Skiff at the West River Dock [D4] first!', '#fb923c');
+          break;
+        }
+        // Ferry across to the next unlocked dock!
+        this.sfx.play('portal_transition');
+        if (npc.dockId === 'west') {
+          const destSouth = this.playerState.worldFlags.includes('dock_south_repaired');
+          if (destSouth && this.map.data.id === 'ow_D4' && !this.playerState.worldFlags.includes('dock_east_repaired')) {
+            this.loadMap('ow_E5', { tileX: 28, tileY: 13, z: 0, facing: 'right' });
+          } else {
+            // Ferry directly across the curving river to the East Bank of [D4]
+            this.loadMap('ow_D4', { tileX: 28, tileY: 13, z: 0, facing: 'right' });
+          }
+        } else if (npc.dockId === 'east') {
+          if (this.playerState.worldFlags.includes('dock_south_repaired')) {
+            this.loadMap('ow_E5', { tileX: 28, tileY: 13, z: 0, facing: 'right' });
+          } else {
+            this.loadMap('ow_D4', { tileX: 11, tileY: 13, z: 0, facing: 'left' });
+          }
+        } else {
+          this.loadMap('ow_D4', { tileX: 11, tileY: 13, z: 0, facing: 'left' });
+        }
+        this.pushToast('River Ferry Transit', 'Crossed the curving Terresla River by skiff!', '#38bdf8', 2800);
+        break;
+      }
+
+      case 'rail_crew': {
+        if (npc.railSegmentId) {
+          const rep = tryWorldRepair(this.playerState, npc.railSegmentId, { orbs: 1, nanites: 30 });
+          if (rep.ok) {
+            this.sfx.play('matter_printer_craft');
+            this.sfx.play('lattice_relay_ping');
+            const doneCount = ['rail_seg_1', 'rail_seg_2', 'rail_seg_3'].filter((f) =>
+              this.playerState.worldFlags.includes(f),
+            ).length;
+            this.pushToast(
+              `Rail Segment Repaired (${doneCount}/3)!`,
+              doneCount === 3
+                ? 'Locksmouth ↔ Cinderstep Rail Express is now ONLINE!'
+                : 'Repair remaining rail segments along row B to unlock express transit.',
+              '#4ade80',
+              4500,
+            );
+            openOrStream(
+              npc.name,
+              `Track welded and inductive rail bed energized (${doneCount}/3 segments complete).`,
+              '#4ade80',
+            );
+          } else if (rep.reason === 'already_done') {
+            openOrStream(npc.name, 'This rail segment is welded and powered!', '#4ade80');
+          } else {
+            openOrStream(
+              npc.name,
+              `${npc.dialogue}\nRequires: 1× Astral Orb (have ${this.playerState.rareDrops.astralOrbs}) + 30% Nanites (have ${Math.round(this.playerState.naniteFuel)}%).`,
+              '#fb923c',
+            );
+          }
+          break;
+        }
+        // Railhead Depot Hauler: check if all 3 segments are repaired for fast transport!
+        const allRailDone = ['rail_seg_1', 'rail_seg_2', 'rail_seg_3'].every((f) =>
+          this.playerState.worldFlags.includes(f),
+        );
+        if (!allRailDone) {
+          const doneCount = ['rail_seg_1', 'rail_seg_2', 'rail_seg_3'].filter((f) =>
+            this.playerState.worldFlags.includes(f),
+          ).length;
+          openOrStream(
+            npc.name,
+            `${npc.dialogue}\nProgress: ${doneCount}/3 track segments repaired ([B2], [B4], [B5]).`,
+            '#fb923c',
+          );
+        } else {
+          this.sfx.play('portal_transition');
+          if (this.map.data.id === 'ow_B1') {
+            this.loadMap('ow_A5', { tileX: 12, tileY: 22, z: 0, facing: 'right' });
+            this.pushToast('Rail Express → Cinderstep [A5]', 'Arrived at the Volcano Foothills!', '#4ade80', 3400);
+          } else {
+            this.loadMap('ow_B1', { tileX: 12, tileY: 5, z: 0, facing: 'down' });
+            this.pushToast('Rail Express → Locksmouth [B1]', 'Arrived at Stratoa\'s entrance!', '#4ade80', 3400);
+          }
+        }
+        break;
+      }
+
+      case 'survey_tower': {
+        const towerId = npc.flagId ?? npc.id;
+        if (this.playerState.surveyTowersPinged.includes(towerId)) {
+          openOrStream(
+            npc.name,
+            `Beacon online (${this.playerState.surveyTowersPinged.length}/6 Colonial Survey Towers active). Surrounding 3×3 sectors mapped.`,
+            '#38bdf8',
+          );
+          break;
+        }
+        this.playerState.surveyTowersPinged.push(towerId);
+        this.sfx.play('lattice_relay_ping');
+        // Reveal 3x3 surrounding overworld sectors on the World Map!
+        const curSpec = getSectorById(this.map.data.id);
+        if (curSpec) {
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              const nb = getSectorAt(curSpec.col + dc, curSpec.row + dr);
+              if (nb) {
+                this.exploration.revealEntireMap(nb.id, SECTOR_W, SECTOR_H);
+              }
+            }
+          }
+        }
+        const count = this.playerState.surveyTowersPinged.length;
+        this.playerState.gold += 80;
+        const orbBonus = count % 2 === 0 ? 1 : 0;
+        if (orbBonus > 0) {
+          this.playerState.rareDrops.astralOrbs += orbBonus;
+        }
+        this.spawnFloatingText(this.player.x, this.player.y, this.player.z, '3×3 SECTORS MAPPED!', '#38bdf8');
+        this.pushToast(
+          `Survey Tower Activated (${count}/6)`,
+          `+80 G${orbBonus > 0 ? ' + 1× Astral Orb!' : ''} • 3×3 World Map Fog Cleared!`,
+          '#38bdf8',
+          4600,
+        );
+        openOrStream(
+          `${npc.name} — Beacon Online!`,
+          `Telemetry uploaded (${count}/6 towers). Revealed all 3×3 surrounding sectors on your World Map [M].\nVance Bounty: +80 G${orbBonus > 0 ? ' + 1× Astral Orb' : ''}.`,
+          '#38bdf8',
+        );
+        break;
+      }
+
+      case 'bounty_giver': {
+        if (!npc.bountyQuest) {
+          openOrStream(npc.name, npc.dialogue, '#facc15');
+          break;
+        }
+        const res = tryClaimBountyQuest(this.playerState, npc.bountyQuest);
+        if (res.ok) {
+          this.sfx.play('pickup_rare');
+          this.spawnFloatingText(this.player.x, this.player.y, this.player.z, 'BOUNTY CLAIMED!', '#fde047');
+          openOrStream(
+            `Bounty Complete: ${npc.bountyQuest.title}`,
+            `Reward claimed: ${res.rewardOrbs > 0 ? `+${res.rewardOrbs}× Astral Orb ` : ''}${res.rewardMeteors > 0 ? `+${res.rewardMeteors}× Meteor ` : ''}+${res.rewardGold} G!`,
+            '#fde047',
+          );
+        } else if (res.reason === 'already_completed') {
+          openOrStream(npc.name, `Contract "${npc.bountyQuest.title}" already completed — good hunting out there!`, '#4ade80');
+        } else {
+          openOrStream(
+            `${npc.name} — Bounty Contract`,
+            `${npc.dialogue}\nProgress: ${res.currentKills} / ${res.targetCount} defeated.`,
+            '#facc15',
+          );
+        }
+        break;
+      }
+
+      case 'grazer_animal': {
+        if (npc.flagId && !this.playerState.worldFlags.includes(npc.flagId)) {
+          this.playerState.worldFlags.push(npc.flagId);
+          this.playerState.gold += 15;
+          this.sfx.play('pickup_common');
+          const found = ['grazer_1', 'grazer_2', 'grazer_3', 'grazer_4', 'grazer_5'].filter((f) =>
+            this.playerState.worldFlags.includes(f),
+          ).length;
+          if (found === 5 && !this.playerState.completedQuests.includes('quest_breadbasket_grazers')) {
+            this.playerState.completedQuests.push('quest_breadbasket_grazers');
+            this.playerState.rareDrops.astralOrbs += 1;
+            this.playerState.gold += 150;
+            this.sfx.play('pickup_rare');
+            this.pushToast('All 5 Amber-Back Grazers Returned!', 'Rancher Mylo awarded +1× Astral Orb & +150 G!', '#4ade80', 4800);
+          } else {
+            this.pushToast(`Amber-Back Grazer Tagged (${found}/5)`, '+15 G — heading home to Breadbasket Farm!', '#4ade80', 3200);
+          }
+          openOrStream(npc.name, `${npc.dialogue} (${found}/5 found)`, '#4ade80');
+        } else {
+          openOrStream(npc.name, npc.dialogue, '#4ade80');
+        }
+        break;
+      }
+
       case 'matter_printer': {
         if (!npc.villageId) {
           openOrStream('Matter Printer', npc.dialogue, '#38bdf8');
+          break;
+        }
+        // Nanite Factory catalytic vat requires 1x Astral Orb to prime once per staging village!
+        const vatFlag = `vat_fueled_${npc.villageId}`;
+        if (!this.playerState.worldFlags.includes(vatFlag)) {
+          const fuelRes = tryWorldRepair(this.playerState, vatFlag, { orbs: 1 });
+          if (fuelRes.ok) {
+            this.sfx.play('matter_printer_craft');
+            this.pushToast('Nanite Factory Primed!', `${npc.name} catalytic vat fueled with 1× Astral Orb!`, '#38bdf8', 3600);
+            openOrStream('Matter Printer — Vat Primed!', 'Catalytic vat charged with 1× Astral Orb. Interact again to fabricate schematics.', '#38bdf8');
+          } else {
+            openOrStream(
+              'Matter Printer — Vat Dry',
+              'This Nanite Factory needs 1× Astral Orb to fuel its catalytic vat before printing. Synthesize an Orb from 5× Meteors at Breadbasket or Weir\'s Edge Orb Factory, or claim an NPC Bounty!',
+              '#fb923c',
+            );
+          }
           break;
         }
         const recipes = getRecipesForVillage(npc.villageId);
@@ -1902,6 +2199,7 @@ export class GameEngine {
 
   private handleEnemyKilled(enemy: EnemyEntity): void {
     this.sfx.play('enemy_kill');
+    recordEnemyKill(this.playerState, enemy.archetype);
     const xpResult = awardXp(this.playerState, enemy.xpReward);
     this.spawnFloatingText(enemy.x, enemy.y - 8, enemy.z, `+${enemy.xpReward} XP`, '#38bdf8');
 
@@ -1953,7 +2251,11 @@ export class GameEngine {
       }
     }
 
-    const newDrops = rollEnemyDrops(enemy.x, enemy.y, enemy.z, this.dropTable);
+    const effectiveDropTable =
+      !this.rareDropBoosted && this.map.data.dropTableOverride === 'bolide_scar'
+        ? BOLIDE_SCAR_DROP_TABLE
+        : this.dropTable;
+    const newDrops = rollEnemyDrops(enemy.x, enemy.y, enemy.z, effectiveDropTable);
     this.drops.push(...newDrops);
 
     // Check if this enemy drops a canonical Dungeon Boss Prize / Artifact
@@ -2308,13 +2610,27 @@ export class GameEngine {
       const action =
         nearbyNpc.role === 'matter_printer'
           ? 'Use Matter Printer'
-          : nearbyNpc.role === 'field_kitchen'
-            ? 'Eat Meal (Full HP)'
-            : nearbyNpc.role === 'fuel_vendor'
-              ? 'Refill Nanite Fuel'
-              : nearbyNpc.role === 'relay_console'
-                ? 'Activate Lattice Relay'
-                : 'Talk';
+          : nearbyNpc.role === 'orb_factory'
+            ? 'Orb Factory (5 Meteors → 1 Orb)'
+            : nearbyNpc.role === 'boat_dock'
+              ? 'River Ferry / Repair'
+              : nearbyNpc.role === 'rail_crew'
+                ? 'Colonial Railroad'
+                : nearbyNpc.role === 'survey_tower'
+                  ? 'Ping Survey Tower (3×3 Map)'
+                  : nearbyNpc.role === 'bounty_giver'
+                    ? 'Bounty Contract'
+                    : nearbyNpc.role === 'grazer_animal'
+                      ? 'Tag / Inspect Grazer'
+                      : nearbyNpc.role === 'home_bed'
+                        ? 'Rest (Free Full HP)'
+                        : nearbyNpc.role === 'field_kitchen'
+                          ? 'Field Kitchen (Buy Rations)'
+                          : nearbyNpc.role === 'fuel_vendor'
+                            ? 'Refuel & Bunk Station'
+                            : nearbyNpc.role === 'relay_console'
+                              ? 'Activate Lattice Relay'
+                              : 'Talk';
       return `[E] ${nearbyNpc.name} — ${action}`;
     }
 

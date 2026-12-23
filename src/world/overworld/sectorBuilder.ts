@@ -44,11 +44,40 @@ function mulberry32(seed: number): () => number {
   };
 }
 
+const HIGHWAY_SECTORS = new Set<string>([
+  'D1', 'D2', 'D3', 'D4',
+  'C2', 'B2', 'B1',
+  'E1', 'E2', 'E3', 'E4',
+  'C5', 'C6', 'A5', 'F6', 'A7',
+]);
+
+const RIVER_CURVE_SECTORS = new Set<string>(['B4', 'C4', 'D4', 'D5', 'E5']);
+const RAILROAD_SECTORS = new Set<string>(['B1', 'B2', 'B3', 'B4', 'B5', 'A5']);
+
+const SURVEY_TOWER_SPECS: Record<string, { id: string; name: string; x: number; y: number; z: 0 | 1 }> = {
+  B0: { id: 'tower_nw', name: 'Timberline Survey Mast', x: 10, y: 8, z: 0 },
+  A3: { id: 'tower_flank', name: 'Flank Scree Survey Mast', x: 29, y: 7, z: 1 },
+  C5: { id: 'tower_wetland', name: 'Sumpwell Weir Survey Mast', x: 29, y: 20, z: 1 },
+  E4: { id: 'tower_badlands', name: 'Convoy Gorge Survey Mast', x: 9, y: 20, z: 1 },
+  F2: { id: 'tower_south', name: 'Amber Steppe Survey Mast', x: 30, y: 20, z: 1 },
+  F7: { id: 'tower_karst', name: 'Abyssal Karst Survey Mast', x: 29, y: 7, z: 1 },
+};
+
+const ESCAPED_GRAZER_SPECS: Record<string, { flagId: string; name: string; x: number; y: number }> = {
+  D1: { flagId: 'grazer_1', name: 'Stray Amber-Back #1', x: 7, y: 7 },
+  E0: { flagId: 'grazer_2', name: 'Stray Amber-Back #2', x: 8, y: 21 },
+  E2: { flagId: 'grazer_3', name: 'Stray Amber-Back #3', x: 31, y: 21 },
+  F1: { flagId: 'grazer_4', name: 'Stray Amber-Back #4', x: 9, y: 20 },
+  F2: { flagId: 'grazer_5', name: 'Stray Amber-Back #5', x: 8, y: 7 },
+};
+
+const SNIPER_NEST_SECTORS = new Set<string>(['B3', 'E4', 'F3']);
+
 function isProtectedCorridor(x: number, y: number): boolean {
-  // Keep central N-S & E-W crossing lanes and center landmark plaza unobstructed by random scatter
-  const onNS = x >= 17 && x <= 22;
-  const onEW = y >= 11 && y <= 16;
-  const inCenterPlaza = x >= 13 && x <= 26 && y >= 8 && y <= 19;
+  // Keep border entry aprons and center landmark plaza unobstructed by random scatter
+  const onNS = x >= 17 && x <= 22 && (y <= 5 || y >= SECTOR_H - 6);
+  const onEW = y >= 11 && y <= 16 && (x <= 5 || x >= SECTOR_W - 6);
+  const inCenterPlaza = x >= 15 && x <= 24 && y >= 10 && y <= 17;
   return onNS || onEW || inCenterPlaza;
 }
 
@@ -119,7 +148,10 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
   const chestSpawns: ChestSpawn[] = [];
   const zoneLabels: ZoneLabel[] = [];
 
-  // 1. Carve seamless 4-tile border crossings to every adjacent sector on the 8x6 grid
+  // 1. Carve seamless 4-tile border crossings to every adjacent sector on the 8x6 grid.
+  // Only paint paved stone roads on the canonical Colonial Freight Spine (HIGHWAY_SECTORS);
+  // off-highway sectors remain wild natural terrain!
+  const isHighway = HIGHWAY_SECTORS.has(spec.coord);
   const northNeighbor = getSectorAt(spec.col, spec.row - 1);
   const southNeighbor = getSectorAt(spec.col, spec.row + 1);
   const westNeighbor = getSectorAt(spec.col - 1, spec.row);
@@ -127,7 +159,9 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
 
   if (northNeighbor) {
     const b = carveBorderCrossing(z0, 'up', 18, 4, SECTOR_W, SECTOR_H);
-    fillRect(z0, 18, 1, 21, 14, () => ({ kind: 'accent', variant: 0 }));
+    if (isHighway && HIGHWAY_SECTORS.has(northNeighbor.coord)) {
+      fillRect(z0, 18, 1, 21, 14, () => ({ kind: 'accent', variant: 0 }));
+    }
     portals.push({
       id: `${spec.id}_to_${northNeighbor.id}`,
       ...b,
@@ -144,7 +178,9 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
   }
   if (southNeighbor) {
     const b = carveBorderCrossing(z0, 'down', 18, 4, SECTOR_W, SECTOR_H);
-    fillRect(z0, 18, 13, 21, SECTOR_H - 2, () => ({ kind: 'accent', variant: 0 }));
+    if (isHighway && HIGHWAY_SECTORS.has(southNeighbor.coord)) {
+      fillRect(z0, 18, 13, 21, SECTOR_H - 2, () => ({ kind: 'accent', variant: 0 }));
+    }
     portals.push({
       id: `${spec.id}_to_${southNeighbor.id}`,
       ...b,
@@ -161,7 +197,9 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
   }
   if (westNeighbor) {
     const b = carveBorderCrossing(z0, 'left', 12, 4, SECTOR_W, SECTOR_H);
-    fillRect(z0, 1, 12, 20, 15, () => ({ kind: 'accent', variant: 0 }));
+    if (isHighway && HIGHWAY_SECTORS.has(westNeighbor.coord)) {
+      fillRect(z0, 1, 12, 20, 15, () => ({ kind: 'accent', variant: 0 }));
+    }
     portals.push({
       id: `${spec.id}_to_${westNeighbor.id}`,
       ...b,
@@ -178,7 +216,9 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
   }
   if (eastNeighbor) {
     const b = carveBorderCrossing(z0, 'right', 12, 4, SECTOR_W, SECTOR_H);
-    fillRect(z0, 19, 12, SECTOR_W - 2, 15, () => ({ kind: 'accent', variant: 0 }));
+    if (isHighway && HIGHWAY_SECTORS.has(eastNeighbor.coord)) {
+      fillRect(z0, 19, 12, SECTOR_W - 2, 15, () => ({ kind: 'accent', variant: 0 }));
+    }
     portals.push({
       id: `${spec.id}_to_${eastNeighbor.id}`,
       ...b,
@@ -194,47 +234,238 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
     });
   }
 
-  // 2. Biome-specific terrain features (Streams, Ponds, Mesas, Bridges, Canopy Forests, Crystals, Lava)
+  // 2. Biome-specific purposeful terrain layouts (zero empty filler mesas!)
   if (spec.landmark === 'none') {
-    if (spec.hasStream) {
-      // Winding coolant creek or marsh pool in northwest/southeast quadrants
-      fillRect(z0, 4, 4, 12, 7, () => ({ kind: 'water' }));
-      fillRect(z0, 27, 20, 35, 23, () => ({ kind: 'water' }));
+    const towerSpec = SURVEY_TOWER_SPECS[spec.coord];
+    const isSniperNest = SNIPER_NEST_SECTORS.has(spec.coord);
+
+    if (spec.coord === 'A0') {
+      // THE BOLIDE SCAR: High-Yield Meteor Impact Basin with cratered metallic basalt & Apex mobs!
+      fillRect(z0, 2, 2, SECTOR_W - 3, SECTOR_H - 3, () => ({ kind: 'ground', variant: 9 }));
+      // Impact crater rings (lava fissures & basalt walls) creating rugged tactical cover
+      fillRect(z0, 7, 5, 11, 8, () => ({ kind: 'lava' }));
+      fillRect(z0, 27, 17, 32, 21, () => ({ kind: 'lava' }));
+      fillRect(z0, 14, 19, 16, 22, () => ({ kind: 'wall' }));
+      fillRect(z0, 24, 5, 26, 8, () => ({ kind: 'wall' }));
+      enemySpawns.push(
+        { id: 'bolide_apex_1', name: 'Bolide Apex Stalker', archetype: 'karst_sentinel', tileX: 14, tileY: 10, z: 0, patrolRadiusPx: 64, hp: 115, attack: 22, defense: 5, speed: 74, xpReward: 130 },
+        { id: 'bolide_apex_2', name: 'Crater Iron-Mite', archetype: 'kiln_drone', tileX: 26, tileY: 12, z: 0, patrolRadiusPx: 68, hp: 110, attack: 21, defense: 5, speed: 72, xpReward: 125 },
+        { id: 'bolide_wing_1', name: 'Bolide Amber-Wing', archetype: 'amber_wing', tileX: 20, tileY: 8, z: 0, patrolRadiusPx: 88, hp: 92, attack: 20, defense: 3, speed: 82, xpReward: 120, isFlying: true },
+        { id: 'bolide_wing_2', name: 'Bolide Amber-Wing', archetype: 'amber_wing', tileX: 10, tileY: 18, z: 0, patrolRadiusPx: 88, hp: 92, attack: 20, defense: 3, speed: 82, xpReward: 120, isFlying: true },
+      );
+      chestSpawns.push({ id: 'chest_bolide_scar', tileX: 5, tileY: 22, z: 0, reward: { kind: 'meteor', amount: 3 } });
+      zoneLabels.push({ text: 'THE BOLIDE SCAR', subtext: 'High-Yield Meteor Basin (42% Drop • Apex Danger)', tileX: 19.5, tileY: 3.5, z: 0 });
+    } else if (RIVER_CURVE_SECTORS.has(spec.coord)) {
+      // CURVING TERRESLA RIVER: Sinuous waterway bisecting eastern & western Terresla
+      for (let y = 2; y <= SECTOR_H - 3; y++) {
+        const curveOffset = Math.round(Math.sin((y / SECTOR_H) * Math.PI * 1.4 + spec.row) * 4);
+        const rx = 18 + curveOffset;
+        for (let dx = -2; dx <= 2; dx++) {
+          const tx = rx + dx;
+          if (tx >= 5 && tx <= SECTOR_W - 6) {
+            z0[y][tx] = { kind: 'water' };
+          }
+        }
+      }
+      // Keep north/south border entry pockets walkable
+      fillRect(z0, 17, 1, 22, 3, () => ({ kind: 'ground', variant: 1 }));
+      fillRect(z0, 17, SECTOR_H - 4, 22, SECTOR_H - 2, () => ({ kind: 'ground', variant: 1 }));
+
+      if (spec.coord === 'D4') {
+        // West Bank Dock (Boat Repair Quest) + East Bank Dock across the curving river!
+        fillRect(z0, 10, 12, 14, 15, () => ({ kind: 'dock', variant: 0 }));
+        fillRect(z0, 25, 12, 29, 15, () => ({ kind: 'dock', variant: 0 }));
+        npcs.push(
+          {
+            id: 'npc_dock_west',
+            name: 'West River Dock (Ferry Skiff)',
+            role: 'boat_dock',
+            interactionMode: 'modal',
+            tileX: 13,
+            tileY: 13,
+            z: 0,
+            facing: 'right',
+            dockId: 'west',
+            flagId: 'boat_repaired',
+            dialogue: 'Boatwright Callum: The curving river cuts straight through the eastern flats. Patch my skiff hull with 60% nanites and 1 Astral Orb and I\'ll ferry you between every repaired dock forever!',
+          },
+          {
+            id: 'npc_dock_east',
+            name: 'East River Dock',
+            role: 'boat_dock',
+            interactionMode: 'modal',
+            tileX: 26,
+            tileY: 13,
+            z: 0,
+            facing: 'left',
+            dockId: 'east',
+            flagId: 'dock_east_repaired',
+            dialogue: 'East Bank Ferry Pier: Repair with 40% nanites + 1 Meteor to link this landing to the skiff route.',
+          },
+        );
+        zoneLabels.push(
+          { text: 'WEST FERRY DOCK', subtext: 'Repair Skiff (60% Nanites + 1 Orb)', tileX: 12, tileY: 10.6, z: 0 },
+          { text: 'EAST FERRY DOCK', subtext: 'Cross-River Landing', tileX: 27, tileY: 10.6, z: 0 },
+        );
+      } else if (spec.coord === 'E5') {
+        // Southern River Cove Dock (Repairable Dock Quest)
+        fillRect(z0, 25, 12, 29, 15, () => ({ kind: 'dock', variant: 0 }));
+        npcs.push({
+          id: 'npc_dock_south',
+          name: 'South Cove Dock',
+          role: 'boat_dock',
+          interactionMode: 'modal',
+          tileX: 26,
+          tileY: 13,
+          z: 0,
+          facing: 'left',
+          dockId: 'south',
+          flagId: 'dock_south_repaired',
+          dialogue: 'Collapsed Southern Cove Dock: Supply 40% nanites + 1 Meteor to restore pilings and link to the river ferry.',
+        });
+        zoneLabels.push({ text: 'SOUTH COVE DOCK', subtext: 'Repair Dock (40% Nanites + 1 Meteor)', tileX: 27, tileY: 10.6, z: 0 });
+      }
+    } else if (isSniperNest) {
+      // PURPOSEFUL BADLANDS SNIPER NEST: Elevated cliffside overlook with asymmetric drop & flanking stairs!
+      const nestWest = spec.col % 2 === 0;
+      const nx0 = nestWest ? 5 : 24;
+      const nx1 = nestWest ? 15 : 34;
+      buildPlateau(z0, z1, nx0, 17, nx1, 23, true);
+      // Back-trail stairs on the side so player must flank around canyon rocks
+      placeStairs(z0, z1, nestWest ? nx1 + 1 : nx0 - 1, 20, nestWest ? nx1 + 1 : nx0 - 1, 21, 0, 1, nestWest ? 'left' : 'right');
+      // Asymmetric jump-off point on the NORTH face of the cliff!
+      z1[17][nx0 + 4] = { kind: 'ledge', ledge: { dropDir: 'up', dropDistanceTiles: 2 } };
+      // Canyon chokepoint walls below
+      fillRect(z0, nestWest ? 17 : 12, 18, nestWest ? 18 : 13, 24, () => ({ kind: 'wall' }));
+      enemySpawns.push(
+        { id: `${spec.id}_sniper_1`, name: 'Syndicate Ridge Sniper', archetype: 'pirate', tileX: nx0 + 3, tileY: 19, z: 1, patrolRadiusPx: 36, hp: 52, attack: 14, defense: 3, speed: 68, xpReward: 62 },
+        { id: `${spec.id}_skimmer_1`, name: 'Magneto-Skimmer Drone', archetype: 'magneto_skimmer', tileX: nx0 + 7, tileY: 19, z: 1, patrolRadiusPx: 84, hp: 48, attack: 13, defense: 2, speed: 78, xpReward: 60, isFlying: true },
+      );
+      chestSpawns.push({ id: `chest_${spec.id}_sniper`, tileX: nx0 + 8, tileY: 21, z: 1, reward: { kind: 'meteor', amount: 2 } });
+      zoneLabels.push({ text: 'SNIPER NEST', subtext: 'Flank Rear Trail • Clear for Cache', tileX: nx0 + 5, tileY: 15.8, z: 1 });
+    } else if (towerSpec && towerSpec.z === 1) {
+      // PURPOSEFUL SURVEY TOWER CLIFF: Distinct asymmetric elevation built specifically to house the Survey Mast!
+      const tx0 = Math.max(4, towerSpec.x - 4);
+      const tx1 = Math.min(SECTOR_W - 5, towerSpec.x + 4);
+      const ty0 = Math.max(4, towerSpec.y - 3);
+      const ty1 = Math.min(SECTOR_H - 5, towerSpec.y + 3);
+      buildPlateau(z0, z1, tx0, ty0, tx1, ty1, true);
+      if (ty1 < SECTOR_H - 5) {
+        placeStairs(z0, z1, tx0 + 3, ty1 + 1, tx0 + 4, ty1 + 1, 0, 1, 'up');
+      } else {
+        placeStairs(z0, z1, tx0 + 3, ty0 - 1, tx0 + 4, ty0 - 1, 0, 1, 'down');
+      }
+      // Asymmetric east or west jump-off point!
+      if (tx0 > 5) {
+        z1[ty0 + 2][tx0] = { kind: 'ledge', ledge: { dropDir: 'left', dropDistanceTiles: 2 } };
+      } else {
+        z1[ty0 + 2][tx1] = { kind: 'ledge', ledge: { dropDir: 'right', dropDistanceTiles: 2 } };
+      }
+    } else if (spec.biome === 'grassland') {
+      // BUSH-HEDGED GRASSLANDS: Winding olive-thorn bush thickets forming natural obstacle paths & secret pockets!
+      const pattern = (spec.col + spec.row) % 3;
+      if (pattern === 0) {
+        fillRect(z0, 5, 5, 13, 6, () => ({ kind: 'bush_hedge' }));
+        fillRect(z0, 13, 5, 14, 11, () => ({ kind: 'bush_hedge' }));
+        fillRect(z0, 25, 18, 34, 19, () => ({ kind: 'bush_hedge' }));
+        fillRect(z0, 25, 14, 26, 19, () => ({ kind: 'bush_hedge' }));
+      } else if (pattern === 1) {
+        fillRect(z0, 6, 18, 15, 19, () => ({ kind: 'bush_hedge' }));
+        fillRect(z0, 6, 10, 7, 19, () => ({ kind: 'bush_hedge' }));
+        fillRect(z0, 26, 6, 34, 7, () => ({ kind: 'bush_hedge' }));
+        fillRect(z0, 33, 6, 34, 14, () => ({ kind: 'bush_hedge' }));
+      } else {
+        fillRect(z0, 8, 7, 15, 8, () => ({ kind: 'bush_hedge' }));
+        fillRect(z0, 24, 7, 32, 8, () => ({ kind: 'bush_hedge' }));
+        fillRect(z0, 8, 20, 15, 21, () => ({ kind: 'bush_hedge' }));
+        fillRect(z0, 24, 20, 32, 21, () => ({ kind: 'bush_hedge' }));
+      }
+      if ((spec.col + spec.row) % 2 === 0) {
+        chestSpawns.push({ id: `chest_${spec.id}_bush`, tileX: 9, tileY: 8, z: 0, reward: { kind: 'meteor', amount: 1 } });
+      }
+    } else if (spec.hasBridge && (spec.biome === 'wetland' || spec.biome === 'coast' || spec.biome === 'karst')) {
+      // PURPOSEFUL VIADUCT BRIDGE over water/chasm (only in wetland/coast/karst, with asymmetric drop + chest)
+      fillRect(z0, 16, 4, 23, 10, () => ({ kind: spec.biome === 'karst' ? 'lava' : 'water' }));
+      buildPlateau(z0, z1, 8, 5, 15, 9, true);
+      buildPlateau(z0, z1, 24, 5, 31, 9, true);
+      placeStairs(z0, z1, 11, 10, 12, 10, 0, 1, 'up');
+      placeHorizontalBridge(z0, z1, 16, 23, 6, 8, true);
+      // One-way jump-off on the far east side only (so climbing is a purposeful traversal shortcut!)
+      z1[7][31] = { kind: 'ledge', ledge: { dropDir: 'right', dropDistanceTiles: 2 } };
+      chestSpawns.push({
+        id: `chest_${spec.id}_viaduct`,
+        tileX: 28,
+        tileY: 7,
+        z: 1,
+        reward: { kind: 'meteor', amount: 1 },
+      });
+    } else if (spec.biome === 'volcanic' || spec.biome === 'mountain') {
+      // GEOTHERMAL FISSURES + FLYING AMBER-WINGS gliding over lava & cliffs!
+      fillRect(z0, 6, 18, 15, 21, () => ({ kind: 'lava' }));
+      fillRect(z0, 25, 6, 33, 9, () => ({ kind: 'lava' }));
+      enemySpawns.push({
+        id: `${spec.id}_amber_wing`,
+        name: 'Basalt Amber-Wing',
+        archetype: 'amber_wing',
+        tileX: 28,
+        tileY: 12,
+        z: 0,
+        patrolRadiusPx: 92,
+        hp: 46 + spec.tier * 8,
+        attack: 12 + spec.tier * 2,
+        defense: 2,
+        speed: 80,
+        xpReward: 55 + spec.tier * 12,
+        isFlying: true,
+      });
     }
 
-    if (spec.hasBridge) {
-      // Dramatic 2.5D overpass bridge (z=1) spanning over the central N-S highway!
-      buildPlateau(z0, z1, 8, 6, 15, 10, true);
-      buildPlateau(z0, z1, 24, 6, 31, 10, true);
-      placeStairs(z0, z1, 11, 11, 12, 11, 0, 1, 'up');
-      placeStairs(z0, z1, 27, 11, 28, 11, 0, 1, 'up');
-      placeHorizontalBridge(z0, z1, 16, 23, 7, 9, true);
-      // One-way cliff drop ledges off the bridge mesas
-      z1[10][9] = { kind: 'ledge', ledge: { dropDir: 'down', dropDistanceTiles: 2 } };
-      z1[10][30] = { kind: 'ledge', ledge: { dropDir: 'down', dropDistanceTiles: 2 } };
-    } else if (spec.hasMesa) {
-      // Elevated 2.5D plateau lookout (z=1) in one quadrant with stairs & one-way drop ledge
-      const westSide = (spec.col + spec.row) % 2 === 0;
-      const mx0 = westSide ? 4 : 25;
-      const mx1 = westSide ? 14 : 35;
-      buildPlateau(z0, z1, mx0, 18, mx1, 23, true);
-      placeStairs(z0, z1, mx0 + 4, 24, mx0 + 5, 24, 0, 1, 'up');
-      z1[23][mx0 + 2] = { kind: 'ledge', ledge: { dropDir: 'down', dropDistanceTiles: 2 } };
+    // Place Colonial Survey Tower if assigned to this sector
+    if (towerSpec) {
+      npcs.push({
+        id: `npc_${towerSpec.id}`,
+        name: towerSpec.name,
+        role: 'survey_tower',
+        interactionMode: 'modal',
+        tileX: towerSpec.x,
+        tileY: towerSpec.y,
+        z: towerSpec.z,
+        facing: 'down',
+        flagId: towerSpec.id,
+        dialogue: `${towerSpec.name}: Ping beacon to map surrounding 3×3 Terresla sectors and claim Chief Vance's Survey Bounty.`,
+      });
+      zoneLabels.push({
+        text: 'SURVEY TOWER',
+        subtext: 'Ping to Reveal 3×3 Sectors',
+        tileX: towerSpec.x,
+        tileY: Math.max(1.5, towerSpec.y - 1.4),
+        z: towerSpec.z,
+      });
+    }
 
-      // Reward exploration on distant mesas with occasional meteor/orb chests
-      if (spec.tier >= 3 && (spec.col + spec.row) % 3 === 0) {
-        chestSpawns.push({
-          id: `chest_${spec.id}_mesa`,
-          tileX: mx0 + 7,
-          tileY: 20,
-          z: 1,
-          reward: spec.tier >= 4 ? { kind: 'astralOrb', amount: 1 } : { kind: 'meteor', amount: 1 },
-        });
-      }
+    // Place Escaped Breadbasket Amber-Back Grazer if assigned to this sector
+    const grazerSpec = ESCAPED_GRAZER_SPECS[spec.coord];
+    if (grazerSpec) {
+      npcs.push({
+        id: `npc_${grazerSpec.flagId}`,
+        name: grazerSpec.name,
+        role: 'grazer_animal',
+        interactionMode: 'realtime',
+        tileX: grazerSpec.x,
+        tileY: grazerSpec.y,
+        z: 0,
+        facing: 'down',
+        patrolRadiusPx: 32,
+        speed: 20,
+        flagId: grazerSpec.flagId,
+        dialogue: 'Tagged stray Amber-Back Grazer — heading safely back to Breadbasket Farm!',
+      });
     }
 
     // Biome-distinct natural scatter
-    applyBiomeScatter(spec, z0, z1, hazards, rng);
+    if (spec.coord !== 'A0') {
+      applyBiomeScatter(spec, z0, z1, hazards, rng);
+    }
   } else {
     // 3. Hand-crafted Major Landmarks (Dragon-Warrior Village Gates, Rough Outposts, Volcano, Outliers)
     applySectorLandmark(
@@ -251,6 +482,102 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
       zoneLabels,
       rng,
     );
+
+    // Add Breadbasket Amber-Back Grazer Farm paddocks directly in [E1] Breadbasket Valley!
+    if (spec.coord === 'E1') {
+      for (let x = 4; x <= 14; x++) {
+        z0[18][x] = { kind: 'farm_fence' };
+        z0[24][x] = { kind: 'farm_fence' };
+      }
+      for (let y = 18; y <= 24; y++) {
+        z0[y][4] = { kind: 'farm_fence' };
+        if (y !== 21) z0[y][14] = { kind: 'farm_fence' };
+      }
+      npcs.push(
+        {
+          id: 'npc_farm_grazer_a',
+          name: 'Amber-Back Grazer',
+          role: 'grazer_animal',
+          interactionMode: 'realtime',
+          tileX: 8,
+          tileY: 21,
+          z: 0,
+          facing: 'right',
+          patrolRadiusPx: 38,
+          speed: 18,
+          dialogue: 'A docile armored Amber-Back Grazer chewing olive-thorn shoots.',
+        },
+        {
+          id: 'npc_farm_rancher',
+          name: 'Rancher Mylo',
+          role: 'npc',
+          interactionMode: 'modal',
+          tileX: 15,
+          tileY: 21,
+          z: 0,
+          facing: 'left',
+          dialogue:
+            'Rancher Mylo: Five of my tagged Amber-Back Grazers bolted through the hedges into the neighboring plains and woods ([D1], [E0], [E2], [F1], [F2])! Tag all five to send them home and I\'ll pay you 1 Astral Orb + 150 G!',
+        },
+      );
+      zoneLabels.push({ text: 'AMBER-BACK FARM', subtext: 'Find 5 Stray Grazers for 1 Orb', tileX: 9, tileY: 17.2, z: 0 });
+    }
+  }
+
+  // 3B. STRATOA-TO-VOLCANO FOOTHILLS COLONIAL RAILROAD ([B1] -> [B2] -> [B3] -> [B4] -> [B5] -> [A5])
+  if (RAILROAD_SECTORS.has(spec.coord)) {
+    const railY = spec.coord === 'A5' ? 23 : 4;
+    for (let x = 2; x <= SECTOR_W - 3; x++) {
+      if (z0[railY][x].kind === 'ground' || z0[railY][x].kind === 'accent') {
+        const isBrokenTile =
+          (spec.coord === 'B2' && x >= 17 && x <= 22) ||
+          (spec.coord === 'B4' && x >= 17 && x <= 22) ||
+          (spec.coord === 'B5' && x >= 17 && x <= 22);
+        z0[railY][x] = { kind: 'rail_track', variant: isBrokenTile ? 1 : 0 };
+      }
+    }
+    if (spec.coord === 'B1') {
+      npcs.push({
+        id: 'npc_rail_west_depot',
+        name: 'Locksmouth Rail Hauler',
+        role: 'rail_crew',
+        interactionMode: 'modal',
+        tileX: 11,
+        tileY: 5,
+        z: 0,
+        facing: 'down',
+        dialogue: 'Locksmouth–Cinderstep Rail Express: Repair all 3 broken track segments ([B2], [B4], [B5]) with Astral Orbs & nanites for instant transit to Cinderstep!',
+      });
+      zoneLabels.push({ text: 'COLONIAL RAILHEAD', subtext: '→ Volcano Foothills Express', tileX: 11, tileY: 2.8, z: 0 });
+    } else if (spec.coord === 'A5') {
+      npcs.push({
+        id: 'npc_rail_east_depot',
+        name: 'Cinderstep Rail Hauler',
+        role: 'rail_crew',
+        interactionMode: 'modal',
+        tileX: 11,
+        tileY: 22,
+        z: 0,
+        facing: 'up',
+        dialogue: 'Cinderstep–Locksmouth Rail Express: Repair all 3 track segments ([B2], [B4], [B5]) for instant return to Stratoa\'s entrance!',
+      });
+    } else if (spec.coord === 'B2' || spec.coord === 'B4' || spec.coord === 'B5') {
+      const segId =
+        spec.coord === 'B2' ? 'rail_seg_1' : spec.coord === 'B4' ? 'rail_seg_2' : 'rail_seg_3';
+      npcs.push({
+        id: `npc_${segId}`,
+        name: `Rail Foreman (${spec.coord})`,
+        role: 'rail_crew',
+        interactionMode: 'modal',
+        tileX: 16,
+        tileY: 5,
+        z: 0,
+        facing: 'right',
+        railSegmentId: segId,
+        flagId: segId,
+        dialogue: `Rail Crew Foreman: Track bed's buckled here in [${spec.coord}]. Bring 1 Astral Orb + 30% nanites to weld this segment back online.`,
+      });
+    }
   }
 
   // 4. Populate open-world roaming mobs scaled by difficulty tier
@@ -286,16 +613,16 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
     }
   }
 
-  // Also add an elevated bridge/mesa guardian on Tier 2+ bridge sectors
-  if (spec.hasBridge && spec.landmark === 'none' && spec.tier >= 2) {
-    enemySpawns.push(makeTierMob(`${spec.id}_bridge_mob`, spec.biome, spec.tier, 19, 8, 1));
+  // Also add an elevated bridge guardian only when that tile is actually walkable on z=1
+  if (spec.hasBridge && spec.landmark === 'none' && spec.tier >= 2 && z1[7][19].kind === 'bridge') {
+    enemySpawns.push(makeTierMob(`${spec.id}_bridge_mob`, spec.biome, spec.tier, 19, 7, 1));
   }
 
   // Ensure safe default playerSpawn inside this sector
-  const spawnX = 19;
+  const spawnX = spec.coord === 'D4' || spec.coord === 'C4' || spec.coord === 'B4' || spec.coord === 'D5' || spec.coord === 'E5' ? 8 : 19;
   const spawnY = spec.landmark === 'village_charterdown' ? 16 : 14;
   if (z0[spawnY][spawnX].kind !== 'ground' && z0[spawnY][spawnX].kind !== 'accent') {
-    z0[spawnY][spawnX] = { kind: 'accent', variant: 0 };
+    z0[spawnY][spawnX] = { kind: 'ground', variant: 0 };
   }
 
   return {
@@ -314,6 +641,7 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
     readables,
     hazards,
     enemySpawns,
+    dropTableOverride: spec.coord === 'A0' ? 'bolide_scar' : undefined,
     keySpawns: [],
     chestSpawns,
     zoneLabels,
@@ -329,13 +657,12 @@ function applyBiomeScatter(
 ): void {
   switch (spec.biome) {
     case 'forest': {
-      // Lush walk-under Canopy Forests! Players weave under z=1 overhanging russet-olive-bronze canopies
-      for (let i = 0; i < 42; i++) {
+      // Dense, varied walk-under Canopy Forests! Players weave under overhanging russet-olive-bronze canopies
+      for (let i = 0; i < 58; i++) {
         const tx = 3 + Math.floor(rng() * (SECTOR_W - 6));
         const ty = 4 + Math.floor(rng() * (SECTOR_H - 7));
         if (isProtectedCorridor(tx, ty)) continue;
-        // Keep canopies from overhanging the main road centerline
-        if (tx >= 16 && tx <= 23 && ty >= 11 && ty <= 17) continue;
+        if (z0[ty][tx].kind !== 'ground') continue;
         placeCanopyTree(z0, z1, tx, ty, i % 3);
       }
       // Understory olive/russet shrubs

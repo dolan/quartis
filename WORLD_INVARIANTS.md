@@ -24,7 +24,7 @@ Use Quartis-native terminology for all player-facing copy, items, and UI from Mi
 - **Gold** → Ledger Scrip / Goldsmith Notes (shorthand `G` in compact HUD is acceptable).
 - **Magic / Mana / Energy** → Pressurized Nanite Fuel / Capacitor Charge / Thermal Budget.
 - **Potions / Buffs** → Field Kitchen Dishes (purchased with Ledger Scrip at settlement kitchens—*Amber Root Jerky*, *Spiced Grain Broth*, *Basin Kelp & Skewer*, *Kiln-Roasted Terresla Stew*—carried in `PlayerState.foodInventory` and eaten in battle to recover HP) or Coolant/Shim Packs.
-- **Inn / Rest & Refuel** → Paid Refuel & Bunk Stations (`fuel_vendor`) charging Ledger Scrip scaled to the danger level of surrounding local mobs (`12 G` in Charterdown up to `108 G` in Karstwatch) to restore full HP and 100% pressurized nanite fuel.
+- **Inn / Rest & Refuel** → Paid Refuel & Bunk Stations (`fuel_vendor`) charging Ledger Scrip scaled to the danger level of surrounding local mobs (`12 G` in Charterdown up to `108 G` in Karstwatch) to restore full HP and 100% pressurized nanite fuel, plus the player's own bed (`home_bed` in *Your Quarters*, `int_player_quarters`) which acts as a free rest restoring HP to 100% without refilling nanite canisters or Railgun capacitor charge.
 - **Crafting / Blacksmith** → Matter Printer / Nanite Fab (combines rare drops + salvage).
 - **Key Tools / Dungeon Upgrades** → Industrial Containment & Traversal Rigging (Visor, Cladding Kit, Thruster Cell, Hysteresis-Reset Frame).
 - **Relic Weapons / Armor** → Cleaved/annealed Quartis blades (capable of an **Inductive Spin Cleave**—holding to charge the blade's edge capacitor before discharging a 360° whirlwind cleave followed by a brief thermal dissipation cooldown), ceramic-laminate cladding, passivated housings, and nanite-fed collimated particle lances (strictly bounded by pressurized nanite fuel draw).
@@ -94,7 +94,7 @@ Every staging village must include three standard utility stations: **(1) Nanite
 
 ### Progression & Anti-Softlock Alignment
 - **Key Tools (`PlayerState.keyTools`)** store permanent Matter Printer unlocks (`Spallation-Rated Visor`, `Passivation Cladding Kit`, `Hysteresis-Reset Frame`, `Aperture-Grade Housing`)—non-droppable, non-sellable.
-- **Rare Drops (`Meteor`, `Astral Orb`)** are core Matter Printer feedstocks—keep them meaningful and distinct.
+- **Rare Drops (`Meteor`, `Astral Orb`) & Frontier Maintenance Economy:** World-wide Meteor drops are scarce (`3%`) and random Astral Orb drops are near-zero (`0.2%`). Players acquire Astral Orbs from rare chests, NPC kill-bounty contracts, Colonial Survey Towers, or synthesizing **`5× Meteors + 15% Nanites → 1× Astral Orb`** at Terresla's **only 2 Orb Factories** (Breadbasket in the West, Weir's Edge in the East). High-risk Meteor farming lives in **The Bolide Scar (`[A0]`)** (`42%` drop rate from tough Apex mobs & flying *Basalt Amber-Wings*). Matter Printer catalytic vats require `1× Astral Orb` to prime; repairing the **River Ferry Skiff & Docks** (`[D4]`, `[E5]`) and the **Locksmouth ↔ Cinderstep Colonial Railroad** (`[B1]..[A5]`) consumes nanites and Orbs/Meteors for permanent world traversal.
 - **Dungeon Keys (`DungeonLocalState[dungeonId].keysHeld`)** stay strictly scoped to their home dungeon (`Zero-Softlock Rule`).
 
 ---

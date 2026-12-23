@@ -187,7 +187,7 @@ export function createQuartisDepthsMap(): MapDefinition {
       { id: 'q_e3', name: 'Crystal Cleaver', archetype: 'karst_sentinel', tileX: 21, tileY: 22, z: 1, patrolRadiusPx: 54, hp: 64, attack: 16, defense: 3, speed: 68, xpReward: 60 },
       { id: 'q_e4', name: 'Bridge Warden', archetype: 'karst_sentinel', tileX: 32, tileY: 16, z: 1, patrolRadiusPx: 64, hp: 68, attack: 17, defense: 3, speed: 70, xpReward: 64 },
       { id: 'q_e5', name: 'Extraction Commander', archetype: 'karst_sentinel', tileX: 49, tileY: 23, z: 1, patrolRadiusPx: 68, hp: 74, attack: 18, defense: 4, speed: 70, xpReward: 72 },
-      { id: 'q_e6', name: 'Vault Guardian', archetype: 'karst_sentinel', tileX: 48, tileY: 6, z: 2, patrolRadiusPx: 54, hp: 82, attack: 19, defense: 4, speed: 72, xpReward: 82 },
+      { id: 'q_e6', name: 'Vault Guardian', archetype: 'karst_sentinel', tileX: 48, tileY: 6, z: 2, patrolRadiusPx: 54, hp: 220, attack: 24, defense: 6, speed: 76, xpReward: 240, isMainBoss: true },
       // QUARTIS MINI-BOSS: Warden-Subcommandant Sael — Laminated Raw Quartis Armor only vulnerable to Lv 7 Magnetic Slug Railgun!
       {
         id: 'q_miniboss_sael',

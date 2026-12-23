@@ -200,7 +200,7 @@ export function createAquatisMap(): MapDefinition {
       { id: 'aq_e3', name: 'Dock Raider', archetype: 'pirate', tileX: 48, tileY: 32, z: 0, patrolRadiusPx: 68, hp: 32, attack: 8, xpReward: 30 },
       { id: 'aq_e4', name: 'Catwalk Buccaneer', archetype: 'pirate', tileX: 29, tileY: 9, z: 1, patrolRadiusPx: 64, hp: 30, attack: 8, xpReward: 28 },
       { id: 'aq_e5', name: 'Decoy Lookout', archetype: 'pirate', tileX: 30, tileY: 23, z: 1, patrolRadiusPx: 54, hp: 32, attack: 8, xpReward: 30 },
-      { id: 'aq_e6', name: 'Boarding Chief', archetype: 'pirate', tileX: 50, tileY: 19, z: 1, patrolRadiusPx: 64, hp: 40, attack: 10, xpReward: 38 },
+      { id: 'aq_e6', name: 'Boarding Chief', archetype: 'pirate', tileX: 50, tileY: 19, z: 1, patrolRadiusPx: 64, hp: 135, attack: 16, defense: 4, speed: 72, xpReward: 135, isMainBoss: true },
       { id: 'aq_e7', name: 'Rig Sniper', archetype: 'pirate', tileX: 44, tileY: 18, z: 1, patrolRadiusPx: 46, hp: 34, attack: 9, xpReward: 32 },
       // AQUATIS MINI-BOSS: Pirate Corsair-Quartermaster Vane — Ceramic-Laminate Rig only vulnerable to Lv 3 Particle Lance!
       {

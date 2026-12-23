@@ -181,6 +181,8 @@ export class TileMap {
       case 'accent':
       case 'portal':
       case 'switch':
+      case 'rail_track':
+      case 'dock':
         return true;
       case 'stairs':
         return Boolean(cell.stairs && (z === cell.stairs.lowZ || z === cell.stairs.highZ));

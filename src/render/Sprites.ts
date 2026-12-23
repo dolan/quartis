@@ -165,17 +165,29 @@ export function drawNpcSprite(
   const stationPropKey =
     npc.role === 'matter_printer'
       ? 'npc_matter_printer'
-      : npc.role === 'fuel_vendor'
-        ? 'npc_fuel_vendor'
-        : npc.role === 'field_kitchen'
-          ? 'npc_field_kitchen'
-          : npc.role === 'relay_console'
-            ? 'npc_relay_console'
-            : null;
+      : npc.role === 'orb_factory'
+        ? 'npc_orb_factory'
+        : npc.role === 'fuel_vendor'
+          ? 'npc_fuel_vendor'
+          : npc.role === 'field_kitchen'
+            ? 'npc_field_kitchen'
+            : npc.role === 'home_bed'
+              ? 'furniture_cot'
+              : npc.role === 'boat_dock'
+                ? 'prop_skiff_repaired'
+                : npc.role === 'survey_tower'
+                  ? 'prop_survey_tower_on'
+                  : npc.role === 'rail_crew' && !npc.railSegmentId
+                    ? 'prop_rail_car'
+                    : npc.role === 'relay_console'
+                      ? 'npc_relay_console'
+                      : null;
 
   const pixelNpcImg = stationPropKey
     ? getPropSprite(stationPropKey)
-    : getCharacterRotationSprite('npc_colonist', npc.facing);
+    : npc.role === 'grazer_animal'
+      ? getCharacterRotationSprite('npc_amber_grazer', npc.facing)
+      : getCharacterRotationSprite('npc_colonist', npc.facing);
 
   if (pixelNpcImg) {
     if (npc.role === 'relay_console') {
@@ -530,11 +542,12 @@ export function drawEnemySprite(ctx: CanvasRenderingContext2D, enemy: EnemyEntit
   const py = Math.round(enemy.y);
   const isTelegraph = enemy.aiState === 'telegraph';
   const isLunge = enemy.aiState === 'lunge';
+  const flyLift = enemy.isFlying ? 12 + Math.round(Math.sin(enemy.animTime * 6) * 3) : 0;
 
-  drawShadow(ctx, px, py + 7, 10, 4.5, 0.42);
+  drawShadow(ctx, px, py + 7, enemy.isFlying ? 9 : 10, enemy.isFlying ? 3.5 : 4.5, enemy.isFlying ? 0.3 : 0.42);
 
   const shakeX = isTelegraph ? Math.round(Math.sin(enemy.animTime * 65) * 2) : 0;
-  const bob = Math.sin(enemy.animTime * 9) * 1.5;
+  const bob = enemy.isFlying ? -flyLift : Math.sin(enemy.animTime * 9) * 1.5;
   const hitFlash = enemy.hitFlashMs > 0;
 
   const BOSS_SPRITE_BY_ID: Record<string, string> = {
@@ -545,10 +558,16 @@ export function drawEnemySprite(ctx: CanvasRenderingContext2D, enemy: EnemyEntit
     dd_miniboss_halvek: 'enemy_miniboss_halvek',
     dd_boss_warlord: 'enemy_boss_warlord',
   };
+  const flyingPropImg =
+    enemy.archetype === 'amber_wing'
+      ? getPropSprite('enemy_amber_wing')
+      : enemy.archetype === 'magneto_skimmer'
+        ? getPropSprite('enemy_magneto_skimmer')
+        : null;
   const enemyCharKey =
     BOSS_SPRITE_BY_ID[enemy.id] ??
     (enemy.isMiniBoss ? 'enemy_miniboss_voss' : `enemy_${enemy.archetype}`);
-  const pixelEnemyImg = getCharacterRotationSprite(enemyCharKey, enemy.facing);
+  const pixelEnemyImg = flyingPropImg ?? getCharacterRotationSprite(enemyCharKey, enemy.facing);
 
   if (pixelEnemyImg) {
     ctx.save();
@@ -603,6 +622,8 @@ export function drawEnemySprite(ctx: CanvasRenderingContext2D, enemy: EnemyEntit
     basin_leviathan: { shell: '#0c4a6e', body: '#0284c7', core: '#2dd4bf' },
     kiln_drone: { shell: '#7c2d12', body: '#c2410c', core: '#fde047' },
     karst_sentinel: { shell: '#4c1d95', body: '#7c3aed', core: '#38bdf8' },
+    amber_wing: { shell: '#78350f', body: '#d97706', core: '#fde68a' },
+    magneto_skimmer: { shell: '#1e293b', body: '#334155', core: '#38bdf8' },
   };
   const pal = paletteByArchetype[enemy.archetype] ?? paletteByArchetype.stalker;
 

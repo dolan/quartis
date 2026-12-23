@@ -183,7 +183,7 @@ export function createMagmasaMap(): MapDefinition {
       { id: 'mag_e2', name: 'Causeway Skimmer', archetype: 'kiln_drone', tileX: 29, tileY: 18, z: 0, patrolRadiusPx: 68, hp: 36, attack: 9, xpReward: 34 },
       { id: 'mag_e3', name: 'West Kiln Drone', archetype: 'kiln_drone', tileX: 14, tileY: 16, z: 1, patrolRadiusPx: 60, hp: 38, attack: 10, xpReward: 36 },
       { id: 'mag_e4', name: 'East Annealer Rig', archetype: 'kiln_drone', tileX: 47, tileY: 24, z: 1, patrolRadiusPx: 64, hp: 40, attack: 10, xpReward: 38 },
-      { id: 'mag_e5', name: 'Crown Sentinel', archetype: 'kiln_drone', tileX: 30, tileY: 5, z: 2, patrolRadiusPx: 64, hp: 44, attack: 11, xpReward: 44 },
+      { id: 'mag_e5', name: 'Crown Sentinel', archetype: 'kiln_drone', tileX: 30, tileY: 5, z: 2, patrolRadiusPx: 64, hp: 175, attack: 19, defense: 5, speed: 74, xpReward: 185, isMainBoss: true },
       { id: 'mag_e6', name: 'Vault Furnace Guard', archetype: 'kiln_drone', tileX: 49, tileY: 37, z: 0, patrolRadiusPx: 54, hp: 42, attack: 10, xpReward: 40 },
       // MAGMASA MINI-BOSS: Kiln-Warden Korv — Superheated Basalt-Slag Plating only vulnerable to Lv 5 Basin-Quench Cleaver!
       {

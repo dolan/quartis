@@ -60,12 +60,27 @@ export interface DropTableConfig {
   astralOrbChance: number;
 }
 
+/**
+ * World-wide drop table: Meteors are scarce (3%) and Astral Orbs almost never drop randomly (0.2%).
+ * Players earn Orbs from chests, NPC kill-bounty quests, or synthesizing 5 Meteors at an Orb Factory.
+ */
 export const DEFAULT_DROP_TABLE: DropTableConfig = {
   goldChance: 0.85,
   goldMin: 6,
   goldMax: 16,
-  meteorChance: 0.08,
-  astralOrbChance: 0.04,
+  meteorChance: 0.03,
+  astralOrbChance: 0.002,
+};
+
+/**
+ * The Bolide Scar ([A0] Northwest Impact Basin): very tough Apex mobs with a high Meteor drop rate (42%).
+ */
+export const BOLIDE_SCAR_DROP_TABLE: DropTableConfig = {
+  goldChance: 0.95,
+  goldMin: 18,
+  goldMax: 36,
+  meteorChance: 0.42,
+  astralOrbChance: 0.02,
 };
 
 /**

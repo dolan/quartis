@@ -294,7 +294,14 @@ export function getMiniTileColor(
         return CANOPY_MINI[(cell.variant ?? 0) % CANOPY_MINI.length];
       case 'tree_trunk':
       case 'flora':
+      case 'bush_hedge':
         return '#52612b';
+      case 'farm_fence':
+        return '#92400e';
+      case 'dock':
+        return '#b45309';
+      case 'rail_track':
+        return cell.variant === 1 ? '#ef4444' : '#cbd5e1';
       case 'water':
         return '#0e4d69';
       case 'lava':

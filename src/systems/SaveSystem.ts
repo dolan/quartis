@@ -144,6 +144,18 @@ function sanitizePlayerState(raw: PlayerState): PlayerState {
   if (typeof cloned.railgunCharge !== 'number' || Number.isNaN(cloned.railgunCharge)) {
     cloned.railgunCharge = 100;
   }
+  if (!Array.isArray(cloned.worldFlags)) {
+    cloned.worldFlags = [];
+  }
+  if (!cloned.enemyKills || typeof cloned.enemyKills !== 'object') {
+    cloned.enemyKills = {};
+  }
+  if (!Array.isArray(cloned.surveyTowersPinged)) {
+    cloned.surveyTowersPinged = [];
+  }
+  if (!Array.isArray(cloned.completedQuests)) {
+    cloned.completedQuests = [];
+  }
   if (cloned.stats.hp <= 0) {
     cloned.stats.hp = Math.max(1, cloned.stats.maxHp);
   }

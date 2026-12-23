@@ -74,6 +74,17 @@ export class ExplorationTracker {
   }
 
   /**
+   * Reveals 100% of a sector/map's fog-of-war (used when pinging a Colonial Survey Tower
+   * to uncover the surrounding 3x3 overworld block).
+   */
+  revealEntireMap(mapId: string, width: number, height: number): void {
+    this.visitedMaps.add(mapId);
+    const cells = new Uint8Array(width * height);
+    cells.fill(1);
+    this.grids.set(mapId, { width, height, cells });
+  }
+
+  /**
    * Reveals a circular fog-of-war radius (in tiles) around (tileX, tileY) on mapId.
    */
   revealAround(

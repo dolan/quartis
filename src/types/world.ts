@@ -33,6 +33,10 @@ export type TileKind =
   | 'water'
   | 'lava'
   | 'flora'
+  | 'bush_hedge'
+  | 'farm_fence'
+  | 'rail_track'
+  | 'dock'
   | 'crystal'
   | 'portal'
   | 'tree_trunk'
@@ -128,7 +132,29 @@ export interface PortalDef {
   lethalReason?: string;
 }
 
-export type NpcRole = 'fuel_vendor' | 'field_kitchen' | 'matter_printer' | 'npc' | 'relay_console';
+export type NpcRole =
+  | 'fuel_vendor'
+  | 'field_kitchen'
+  | 'matter_printer'
+  | 'orb_factory'
+  | 'boat_dock'
+  | 'rail_crew'
+  | 'survey_tower'
+  | 'bounty_giver'
+  | 'grazer_animal'
+  | 'home_bed'
+  | 'npc'
+  | 'relay_console';
+
+export interface BountyQuestDef {
+  id: string;
+  title: string;
+  targetArchetype: NonNullable<EnemySpawn['archetype']>;
+  targetCount: number;
+  rewardOrbs: number;
+  rewardMeteors: number;
+  rewardGold: number;
+}
 export type NpcInteractionMode = 'modal' | 'realtime';
 
 export interface NpcSpawn {
@@ -147,6 +173,14 @@ export interface NpcSpawn {
   patrolRadiusPx?: number;
   /** Optional stroll speed in px/s (defaults to 26 when patrolRadiusPx > 0). */
   speed?: number;
+  /** Optional persistent flag ID for repairs, escaped grazers, or survey towers. */
+  flagId?: string;
+  /** Optional dock identifier for the curving Terresla River ferry network. */
+  dockId?: 'west' | 'east' | 'south';
+  /** Optional rail segment ID for the Locksmouth <-> Cinderstep railroad repair quest. */
+  railSegmentId?: 'rail_seg_1' | 'rail_seg_2' | 'rail_seg_3';
+  /** Optional kill-count bounty contract offered by this NPC. */
+  bountyQuest?: BountyQuestDef;
 }
 
 /**
@@ -214,7 +248,15 @@ export interface ZoneLabel {
 export interface EnemySpawn {
   id: string;
   name?: string;
-  archetype?: 'stalker' | 'pirate' | 'basalt_mite' | 'basin_leviathan' | 'kiln_drone' | 'karst_sentinel';
+  archetype?:
+    | 'stalker'
+    | 'pirate'
+    | 'basalt_mite'
+    | 'basin_leviathan'
+    | 'kiln_drone'
+    | 'karst_sentinel'
+    | 'amber_wing'
+    | 'magneto_skimmer';
   tileX: number;
   tileY: number;
   z: Elevation;
@@ -225,6 +267,8 @@ export interface EnemySpawn {
   xpReward?: number;
   speed?: number;
   isMiniBoss?: boolean;
+  isMainBoss?: boolean;
+  isFlying?: boolean;
   /** Optional guaranteed weapon/equipment drop upon defeat (e.g. Level 3 Particle Beam). */
   weaponDrop?: import('./state.ts').EquipmentItem;
   /** If non-empty, only attacks made with one of these weapon IDs can damage this enemy. */
@@ -290,6 +334,7 @@ export interface MapDefinition {
   layers: [TileCell[][], TileCell[][], TileCell[][]];
   enemySpawns: EnemySpawn[];
   ambientSpawns?: AmbientSpawnConfig;
+  dropTableOverride?: 'bolide_scar';
   keySpawns: KeySpawn[];
   chestSpawns: ChestSpawn[];
   portals?: PortalDef[];

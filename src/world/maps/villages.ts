@@ -128,6 +128,27 @@ export function createCharterdownVillageMap(): MapDefinition {
         dialogue: 'Clean bunk and a full canister top-off. Cheap here—don\'t expect these rates out past the hills.',
       },
       {
+        id: 'vil_charter_bounty',
+        name: 'Warden-Clerk Nola',
+        role: 'bounty_giver',
+        interactionMode: 'modal',
+        tileX: 20,
+        tileY: 13,
+        z: 0,
+        facing: 'left',
+        bountyQuest: {
+          id: 'bounty_stalkers_20',
+          title: 'Cull 20 Shard Stalkers',
+          targetArchetype: 'stalker',
+          targetCount: 20,
+          rewardOrbs: 1,
+          rewardMeteors: 0,
+          rewardGold: 100,
+        },
+        dialogue:
+          'Warden-Clerk Nola: Shard Stalkers are chewing through perimeter cables. Cull 20 of them across the grasslands and I\'ll issue 1 Astral Orb + 100 G from colony reserve.',
+      },
+      {
         id: 'vil_registrar_mei',
         name: 'Registrar Mei',
         role: 'npc',
@@ -241,6 +262,18 @@ export function createBreadbasketVillageMap(): MapDefinition {
       },
     ],
     npcs: [
+      {
+        id: 'vil_bread_orb_factory',
+        name: 'West Orb Factory (5 Meteors → 1 Orb)',
+        role: 'orb_factory',
+        interactionMode: 'modal',
+        tileX: 14,
+        tileY: 10,
+        z: 0,
+        facing: 'down',
+        dialogue:
+          'Western Terresla Orb Compressor: Synthesizes 5 Meteors + 15% Nanite Fuel into 1 refined Astral Orb. (Only 2 Orb Factories exist on Terresla—here and Weir\'s Edge.)',
+      },
       {
         id: 'vil_bread_toma',
         name: 'Grower Toma',
@@ -408,6 +441,27 @@ export function createLocksmouthVillageMap(): MapDefinition {
         dialogue: 'Bunks in the back, pressurized canisters up front. Rougher out here than Charterdown, so the rate\'s higher.',
       },
       {
+        id: 'vil_lock_bounty',
+        name: 'Tube-Scout Jaro',
+        role: 'bounty_giver',
+        interactionMode: 'modal',
+        tileX: 19,
+        tileY: 13,
+        z: 0,
+        facing: 'left',
+        bountyQuest: {
+          id: 'bounty_mites_20',
+          title: 'Clear 20 Basalt Mites',
+          targetArchetype: 'basalt_mite',
+          targetCount: 20,
+          rewardOrbs: 1,
+          rewardMeteors: 0,
+          rewardGold: 120,
+        },
+        dialogue:
+          'Tube-Scout Jaro: Basalt Mites are chewing through the northern rail ties and Stratoa tubes. Clear 20 of them and I\'ll pay 1 Astral Orb + 120 G.',
+      },
+      {
         id: 'vil_lock_kitchen',
         name: 'Tube-Rim Kitchen',
         role: 'field_kitchen',
@@ -561,6 +615,39 @@ export function createWeirsEdgeVillageMap(): MapDefinition {
         speed: 25,
         dialogue:
           'Line-Tech Dara: I lost a paper with the five-switch vault combination on it somewhere inside Aquatis! Dropped it while ducking under a catwalk bridge into a back corner—too many switches to guess blind, so don\'t bother brute-forcing that console without my slip.',
+      },
+      {
+        id: 'vil_weir_orb_factory',
+        name: 'East Orb Factory (5 Meteors → 1 Orb)',
+        role: 'orb_factory',
+        interactionMode: 'modal',
+        tileX: 21,
+        tileY: 10,
+        z: 0,
+        facing: 'down',
+        dialogue:
+          'Eastern Terresla Orb Compressor: Synthesizes 5 Meteors + 15% Nanite Fuel into 1 refined Astral Orb. (Opposite Terresla from Breadbasket\'s compressor.)',
+      },
+      {
+        id: 'vil_weir_bounty',
+        name: 'Harbor Marshal Ren',
+        role: 'bounty_giver',
+        interactionMode: 'modal',
+        tileX: 15,
+        tileY: 11,
+        z: 0,
+        facing: 'down',
+        bountyQuest: {
+          id: 'bounty_pirates_15',
+          title: 'Eliminate 15 Syndicate Raiders',
+          targetArchetype: 'pirate',
+          targetCount: 15,
+          rewardOrbs: 1,
+          rewardMeteors: 0,
+          rewardGold: 150,
+        },
+        dialogue:
+          'Harbor Marshal Ren: Syndicate Raiders have been choking our piers and Badlands convoys. Put down 15 raiders and collect 1 Astral Orb + 150 G.',
       },
       {
         id: 'vil_weir_fuel',

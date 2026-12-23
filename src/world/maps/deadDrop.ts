@@ -213,7 +213,7 @@ export function createDeadDropMap(): MapDefinition {
       { id: 'dd_e2', name: 'Trench Saboteur', archetype: 'karst_sentinel', tileX: 27, tileY: 22, z: 0, patrolRadiusPx: 72, hp: 78, attack: 18, defense: 4, speed: 72, xpReward: 75 },
       { id: 'dd_e3', name: 'West Busbar Guard', archetype: 'karst_sentinel', tileX: 12, tileY: 24, z: 1, patrolRadiusPx: 64, hp: 80, attack: 19, defense: 4, speed: 72, xpReward: 78 },
       { id: 'dd_e4', name: 'East Relay Jammer', archetype: 'karst_sentinel', tileX: 44, tileY: 24, z: 1, patrolRadiusPx: 64, hp: 82, attack: 19, defense: 4, speed: 72, xpReward: 80 },
-      { id: 'dd_boss_warlord', name: 'Syndicate Warlord', archetype: 'karst_sentinel', tileX: 28, tileY: 6, z: 2, patrolRadiusPx: 54, hp: 140, attack: 24, defense: 6, speed: 76, xpReward: 220 },
+      { id: 'dd_boss_warlord', name: 'Syndicate Warlord', archetype: 'karst_sentinel', tileX: 28, tileY: 6, z: 2, patrolRadiusPx: 54, hp: 290, attack: 29, defense: 8, speed: 80, xpReward: 400, isMainBoss: true },
     ],
     keySpawns: [
       { id: 'dead_drop_key_01', dungeonId: DEAD_DROP_DUNGEON_ID, tileX: 47, tileY: 15, z: 1 },

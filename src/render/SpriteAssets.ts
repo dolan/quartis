@@ -130,6 +130,7 @@ const CHARACTER_KEYS = [
   'player_male',
   'player_female',
   'npc_colonist',
+  'npc_amber_grazer',
   'enemy_pirate',
   'enemy_miniboss_voss',
   'enemy_miniboss_vane',
@@ -148,9 +149,17 @@ const ANIMATED_WALK_CHARS = ['player_male', 'player_female'] as const;
 
 const PROP_KEYS = [
   'npc_matter_printer',
+  'npc_orb_factory',
   'npc_fuel_vendor',
   'npc_field_kitchen',
   'npc_relay_console',
+  'prop_skiff_broken',
+  'prop_skiff_repaired',
+  'prop_survey_tower_off',
+  'prop_survey_tower_on',
+  'prop_rail_car',
+  'enemy_amber_wing',
+  'enemy_magneto_skimmer',
   'chest_closed',
   'chest_open',
   'flora_olive',
@@ -212,6 +221,12 @@ const TILE_KEYS = [
   'stairs_stone',
   'portal_shaft',
   'door_locked',
+  'bush_hedge',
+  'crater_basalt',
+  'dock_plank',
+  'farm_fence',
+  'rail_track_h',
+  'rail_track_broken',
 ] as const;
 
 /**

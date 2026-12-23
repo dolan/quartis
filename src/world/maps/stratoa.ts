@@ -238,7 +238,7 @@ export function createStratoaMap(): MapDefinition {
       { id: 'str_e5', name: 'Bridge Sapper', archetype: 'pirate', tileX: 30, tileY: 16, z: 1, patrolRadiusPx: 76, hp: 28, attack: 8, xpReward: 26 },
       { id: 'str_e6', name: 'East Wing Warden', archetype: 'pirate', tileX: 46, tileY: 22, z: 1, patrolRadiusPx: 68, hp: 32, attack: 8, xpReward: 30 },
       { id: 'str_e7', name: 'Exhaust Stalker', archetype: 'basalt_mite', tileX: 30, tileY: 5, z: 2, patrolRadiusPx: 64, hp: 34, attack: 9, xpReward: 32 },
-      { id: 'str_e8', name: 'Cache Enforcer', archetype: 'pirate', tileX: 52, tileY: 35, z: 0, patrolRadiusPx: 48, hp: 36, attack: 9, xpReward: 34 },
+      { id: 'str_e8', name: 'Cache Enforcer', archetype: 'pirate', tileX: 52, tileY: 35, z: 0, patrolRadiusPx: 48, hp: 96, attack: 14, defense: 3, speed: 70, xpReward: 95, isMainBoss: true },
     ],
     // Ambient lava-tube mite spawning: pauses immediately whenever the Mini-Boss is engaged!
     ambientSpawns: {

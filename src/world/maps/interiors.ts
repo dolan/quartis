@@ -96,14 +96,14 @@ export function createAllInteriorMaps(): MapDefinition[] {
       npcs: [
         {
           id: 'int_quarters_cot',
-          name: 'Rest Cot',
-          role: 'field_kitchen',
+          name: 'Your Bed',
+          role: 'home_bed',
           interactionMode: 'realtime',
           tileX: 3,
           tileY: 4,
           z: 0,
           facing: 'down',
-          dialogue: 'Quick rest in your quarters—full HP restored!',
+          dialogue: 'Rested in your own bunk — HP fully restored (nanite canisters unchanged).',
         },
       ],
       readables: [
@@ -434,6 +434,27 @@ export function createAllInteriorMaps(): MapDefinition[] {
           facing: 'down',
           villageId: 'cinderstep',
           dialogue: 'Cinderstep Matter Printer ready.',
+        },
+        {
+          id: 'int_cinderstep_bounty',
+          name: 'Kiln-Scout Veda',
+          role: 'bounty_giver',
+          interactionMode: 'modal',
+          tileX: 8,
+          tileY: 8,
+          z: 0,
+          facing: 'up',
+          bountyQuest: {
+            id: 'bounty_kiln_drones_20',
+            title: 'Scrap 20 Kiln Drones',
+            targetArchetype: 'kiln_drone',
+            targetCount: 20,
+            rewardOrbs: 1,
+            rewardMeteors: 1,
+            rewardGold: 200,
+          },
+          dialogue:
+            'Kiln-Scout Veda: Rogue Kiln Drones are swarming the ash flats and Magmasa vents. Scrap 20 of them and I\'ll hand over 1 Astral Orb, 1 Meteor, and 200 G.',
         },
       ],
       readables: [
