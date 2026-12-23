@@ -26,8 +26,13 @@ import {
 import {
   getPropSprite,
   getTerrainTile,
-  getThemeGroundTile,
 } from './SpriteAssets.ts';
+import {
+  drawLavaTile,
+  drawOrganicAccentTile,
+  drawOrganicGround,
+  drawWaterTile,
+} from './TerrainAutotile.ts';
 
 export interface RenderWorldState {
   map: TileMap;
@@ -656,29 +661,7 @@ export class Renderer {
     timeSec: number,
   ): void {
     const drawBaseGround = () => {
-      const groundImg = getThemeGroundTile(theme);
-      if (groundImg) {
-        ctx.drawImage(groundImg, px, py, TILE_SIZE, TILE_SIZE);
-        if ((cell.variant ?? 0) % 2 === 1) {
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.045)';
-          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-        }
-        // Preserve 2.5D elevation contrast on z=1 and z=2 plateaus
-        if (z === 1) {
-          ctx.fillStyle = 'rgba(255, 245, 214, 0.11)';
-          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-        } else if (z === 2) {
-          ctx.fillStyle = 'rgba(255, 248, 224, 0.21)';
-          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-        }
-      } else {
-        const pal = palette.ground[z];
-        ctx.fillStyle = pal[(cell.variant ?? 0) % pal.length];
-        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
-        ctx.fillRect(px, py, TILE_SIZE, 1);
-        ctx.fillRect(px, py, 1, TILE_SIZE);
-      }
+      drawOrganicGround(ctx, theme, palette.ground[z], px, py, z, tx, ty);
     };
 
     switch (cell.kind) {
@@ -693,48 +676,22 @@ export class Renderer {
 
       case 'accent': {
         const variant = cell.variant ?? 0;
-        if (variant === 0) {
-          const roadImg = getTerrainTile(
-            theme === 'stratoa' || theme === 'aquatis' || theme === 'quartis' || theme === 'dead_drop'
-              ? 'relay_deck'
-              : 'road_stone',
+        if (variant === 0 || variant === 1) {
+          drawOrganicAccentTile(
+            ctx,
+            map,
+            tx,
+            ty,
+            z,
+            px,
+            py,
+            theme,
+            variant,
+            palette.road,
+            palette.roadTile,
+            palette.pad,
+            drawBaseGround,
           );
-          if (roadImg) {
-            ctx.drawImage(roadImg, px, py, TILE_SIZE, TILE_SIZE);
-            if (z > 0) {
-              ctx.fillStyle = z === 1 ? 'rgba(255, 245, 214, 0.10)' : 'rgba(255, 248, 224, 0.18)';
-              ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-            }
-          } else {
-            ctx.fillStyle = palette.road;
-            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-            ctx.fillStyle = palette.roadTile;
-            ctx.fillRect(px + 2, py + 2, 12, 12);
-            ctx.fillRect(px + 18, py + 16, 12, 12);
-            ctx.fillRect(px + 18, py + 2, 12, 10);
-            ctx.fillRect(px + 2, py + 18, 12, 12);
-          }
-        } else if (variant === 1) {
-          const isOutdoorOrVillage = theme.startsWith('terresla_');
-          const isInterior = theme === 'interior';
-          const padImg = getTerrainTile(
-            isOutdoorOrVillage ? 'village_cobble' : isInterior ? 'interior_deck' : 'relay_deck',
-          );
-          if (padImg) {
-            ctx.drawImage(padImg, px, py, TILE_SIZE, TILE_SIZE);
-          } else {
-            ctx.fillStyle = palette.pad;
-            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-          }
-          if (isInterior) {
-            // Subtle warm woven mat tint inside houses
-            ctx.fillStyle = 'rgba(120, 62, 42, 0.24)';
-            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-          } else if (!isOutdoorOrVillage) {
-            // Very subtle industrial floor pad tint in underworlds only (no harsh blue grid box)
-            ctx.fillStyle = 'rgba(56, 189, 248, 0.06)';
-            ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-          }
         } else {
           const vaultImg = getTerrainTile('aquatis_metal');
           if (vaultImg) {
@@ -755,39 +712,12 @@ export class Renderer {
       }
 
       case 'water': {
-        const waterImg = getTerrainTile('water_deep');
-        if (waterImg) {
-          ctx.drawImage(waterImg, px, py, TILE_SIZE, TILE_SIZE);
-        } else {
-          ctx.fillStyle = '#0c3549';
-          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-        }
-        const wave = Math.round(Math.sin(timeSec * 2.2 + tx * 0.9 + ty * 0.6) * 2);
-        ctx.fillStyle = 'rgba(21, 94, 117, 0.55)';
-        ctx.fillRect(px + 3 + wave, py + 7, 11, 2);
-        ctx.fillRect(px + 15 - wave, py + 21, 12, 2);
-        ctx.fillStyle = 'rgba(125, 211, 252, 0.22)';
-        ctx.fillRect(px + 6 + wave, py + 14, 9, 1);
+        drawWaterTile(ctx, map, tx, ty, z, px, py, timeSec, drawBaseGround);
         break;
       }
 
       case 'lava': {
-        const pulse = 0.78 + Math.sin(timeSec * 3.5 + tx * 0.8 + ty * 0.7) * 0.2;
-        const lavaImg = getTerrainTile('lava_molten');
-        if (lavaImg) {
-          ctx.drawImage(lavaImg, px, py, TILE_SIZE, TILE_SIZE);
-          ctx.fillStyle = `rgba(253, 224, 71, ${(pulse - 0.58) * 0.45})`;
-          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-        } else {
-          ctx.fillStyle = '#9a3412';
-          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-          ctx.fillStyle = `rgba(249, 115, 22, ${pulse})`;
-          ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-        }
-        ctx.fillStyle = 'rgba(253, 224, 71, 0.48)';
-        const drift = Math.round(Math.sin(timeSec * 2 + tx) * 3);
-        ctx.fillRect(px + 7 + drift, py + 9, 12, 2);
-        ctx.fillRect(px + 10 - drift, py + 20, 10, 2);
+        drawLavaTile(ctx, map, tx, ty, z, px, py, timeSec, drawBaseGround);
         break;
       }
 
