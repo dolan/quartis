@@ -27,6 +27,19 @@ engine.onOpenShop((payload) => {
   pauseScreen.close();
   shopModal.open(payload);
 });
+pauseScreen.onOpenSecondaryDialog((view) => {
+  titleScreen.openSecondaryDialog(
+    view,
+    () => {
+      pauseScreen.resumeFromSecondaryDialog();
+      syncToolbar();
+    },
+    () => {
+      pauseScreen.close();
+      syncToolbar();
+    },
+  );
+});
 
 function getFocusableControls(container: HTMLElement | null): HTMLElement[] {
   if (!container) return [];

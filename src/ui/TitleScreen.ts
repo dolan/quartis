@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import type { GameEngine } from '../engine/GameEngine.ts';
-import { SAVE_SLOT_COUNT } from '../systems/SaveSystem.ts';
+import { resolveRestoreLocation, SAVE_SLOT_COUNT } from '../systems/SaveSystem.ts';
 
 function publicAssetUrl(relativePath: string): string {
   const rawBase =
@@ -41,6 +41,8 @@ export class TitleScreen {
   private open = false;
   private subView: TitleSubView = 'main';
   private feedback: { text: string; tone: 'ok' | 'warn' } | null = null;
+  private secondaryReturnCallback: (() => void) | null = null;
+  private secondaryLoadedCallback: (() => void) | null = null;
 
   constructor(engine: GameEngine) {
     this.engine = engine;
@@ -48,6 +50,11 @@ export class TitleScreen {
     this.toolbarRootEl = document.getElementById('toolbar-root');
 
     this.rootEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.rootEl.addEventListener('click', (e) => {
+      if (this.secondaryReturnCallback && e.target === this.rootEl) {
+        this.closeSecondaryDialog();
+      }
+    });
   }
 
   isOpen(): boolean {
@@ -73,6 +80,9 @@ export class TitleScreen {
     this.open = true;
     this.subView = initialView;
     this.feedback = null;
+    this.secondaryReturnCallback = null;
+    this.secondaryLoadedCallback = null;
+    this.rootEl.classList.remove('secondary-dialog-mode');
     this.engine.setTitleScreenOpen(true);
     this.rootEl.hidden = false;
     if (this.toolbarRootEl) {
@@ -81,13 +91,51 @@ export class TitleScreen {
     this.render();
   }
 
-  hide(): void {
-    if (!this.open) return;
+  /**
+   * Opens the shared Save/Load or Sound Settings dialog over the paused game
+   * without switching music to the title theme. Closing invokes `onReturn`
+   * so the Pause/Inventory screen pops right back to where the player left off.
+   */
+  openSecondaryDialog(
+    view: 'saves' | 'sound',
+    onReturn: () => void,
+    onSaveLoaded?: () => void,
+  ): void {
+    this.open = true;
+    this.subView = view;
+    this.feedback = null;
+    this.secondaryReturnCallback = onReturn;
+    this.secondaryLoadedCallback = onSaveLoaded ?? null;
+    this.rootEl.classList.add('secondary-dialog-mode');
+    this.rootEl.hidden = false;
+    this.render();
+  }
+
+  closeSecondaryDialog(): void {
+    const onReturn = this.secondaryReturnCallback;
     this.open = false;
     this.feedback = null;
-    this.engine.setTitleScreenOpen(false);
+    this.secondaryReturnCallback = null;
+    this.secondaryLoadedCallback = null;
+    this.rootEl.classList.remove('secondary-dialog-mode');
     this.rootEl.hidden = true;
-    if (this.toolbarRootEl) {
+    this.rootEl.innerHTML = '';
+    onReturn?.();
+  }
+
+  hide(): void {
+    if (!this.open) return;
+    const wasSecondary = this.secondaryReturnCallback !== null;
+    this.open = false;
+    this.feedback = null;
+    this.secondaryReturnCallback = null;
+    this.secondaryLoadedCallback = null;
+    this.rootEl.classList.remove('secondary-dialog-mode');
+    if (!wasSecondary) {
+      this.engine.setTitleScreenOpen(false);
+    }
+    this.rootEl.hidden = true;
+    if (!wasSecondary && this.toolbarRootEl) {
       this.toolbarRootEl.hidden = false;
     }
   }
@@ -181,6 +229,9 @@ export class TitleScreen {
         })
         .join('');
 
+      const currentRestore = hasSession
+        ? resolveRestoreLocation(this.engine.getCurrentMapId())
+        : null;
       panelHtml = `
         <div class="title-subpanel">
           <div class="title-subpanel-head">
@@ -191,8 +242,8 @@ export class TitleScreen {
           <div class="title-slots-list">${slotsHtml}</div>
           <p class="title-subnote">
             ${
-              hasSession
-                ? 'Load any saved run or overwrite a slot with your current session.'
+              currentRestore
+                ? `Saving now sets respawn to: <strong>${currentRestore.label}</strong>.`
                 : 'Select a saved slot to resume, or start a New Game from the main menu.'
             }
           </p>
@@ -269,7 +320,16 @@ export class TitleScreen {
       `;
     }
 
-    this.rootEl.innerHTML = `
+    if (this.secondaryReturnCallback) {
+      this.rootEl.innerHTML = `
+        <div class="title-secondary-shell">
+          <main class="title-panel">
+            ${panelHtml}
+          </main>
+        </div>
+      `;
+    } else {
+      this.rootEl.innerHTML = `
       <div class="title-backdrop" style="background-image: url('${titleBgSrc}')" aria-hidden="true"></div>
       <div class="title-vignette" aria-hidden="true"></div>
       <div class="title-content">
@@ -306,6 +366,7 @@ export class TitleScreen {
         </footer>
       </div>
     `;
+    }
 
     this.bindEvents();
   }
@@ -339,6 +400,10 @@ export class TitleScreen {
     });
 
     this.rootEl.querySelector('#title-btn-back')?.addEventListener('click', () => {
+      if (this.secondaryReturnCallback) {
+        this.closeSecondaryDialog();
+        return;
+      }
       this.subView = 'main';
       this.feedback = null;
       this.render();
@@ -363,7 +428,9 @@ export class TitleScreen {
         if (action === 'load') {
           const ok = this.engine.loadGameFromSlot(slot);
           if (ok) {
+            const onLoaded = this.secondaryLoadedCallback;
             this.hide();
+            onLoaded?.();
           } else {
             this.feedback = { text: `Slot ${slot} has no valid save data.`, tone: 'warn' };
             this.render();

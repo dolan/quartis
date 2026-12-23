@@ -4,7 +4,7 @@ import { getLocalizedLore, t } from '../i18n/i18n.ts';
 import type { GameEngine } from '../engine/GameEngine.ts';
 import { MiniMapRenderer } from '../render/MiniMapRenderer.ts';
 import { getEffectiveAttack, getEffectiveDefense } from '../systems/Progression.ts';
-import { DUNGEON_MAP_IDS, resolveRestoreLocation } from '../systems/SaveSystem.ts';
+import { DUNGEON_MAP_IDS } from '../systems/SaveSystem.ts';
 import { OVERWORLD_SECTORS } from '../world/overworld/OverworldAtlas.ts';
 
 export type PauseTab = 'inventory' | 'archive' | 'map';
@@ -38,6 +38,8 @@ export class PauseScreen {
   private readonly tabInvBtn: HTMLButtonElement;
   private readonly tabArchiveBtn: HTMLButtonElement;
   private readonly tabMapBtn: HTMLButtonElement;
+  private readonly savesBtn: HTMLButtonElement | null;
+  private readonly audioBtn: HTMLButtonElement | null;
   private readonly closeBtn: HTMLButtonElement;
   private readonly panelInv: HTMLElement;
   private readonly panelArchive: HTMLElement;
@@ -50,12 +52,13 @@ export class PauseScreen {
   private activeTab: PauseTab = 'inventory';
   private mapViewMode: MapViewMode = 'auto';
   private open = false;
+  private suspended = false;
   private animRafId: number | null = null;
+  private secondaryDialogHandler: ((view: 'saves' | 'sound') => void) | null = null;
 
   // Inline multi-page reader state inside the Permanent Lore Archive tab
   private selectedArchiveLoreId: string | null = null;
   private selectedArchivePage = 0;
-  private saveFeedbackMessage: string | null = null;
 
   constructor(engine: GameEngine) {
     this.engine = engine;
@@ -64,6 +67,8 @@ export class PauseScreen {
     this.tabInvBtn = document.getElementById('pause-tab-inv') as HTMLButtonElement;
     this.tabArchiveBtn = document.getElementById('pause-tab-archive') as HTMLButtonElement;
     this.tabMapBtn = document.getElementById('pause-tab-map') as HTMLButtonElement;
+    this.savesBtn = document.getElementById('pause-btn-saves') as HTMLButtonElement | null;
+    this.audioBtn = document.getElementById('pause-btn-audio') as HTMLButtonElement | null;
     this.closeBtn = document.getElementById('pause-close') as HTMLButtonElement;
     this.panelInv = document.getElementById('pause-panel-inv')!;
     this.panelArchive = document.getElementById('pause-panel-archive')!;
@@ -83,6 +88,8 @@ export class PauseScreen {
     this.tabInvBtn.addEventListener('click', () => this.setTab('inventory'));
     this.tabArchiveBtn.addEventListener('click', () => this.setTab('archive'));
     this.tabMapBtn.addEventListener('click', () => this.setTab('map'));
+    this.savesBtn?.addEventListener('click', () => this.openSecondary('saves'));
+    this.audioBtn?.addEventListener('click', () => this.openSecondary('sound'));
     this.closeBtn.addEventListener('click', () => this.close());
     this.mapToggleBtn.addEventListener('click', () => {
       const snap = this.engine.getPauseSnapshot();
@@ -98,12 +105,39 @@ export class PauseScreen {
     });
   }
 
+  onOpenSecondaryDialog(handler: (view: 'saves' | 'sound') => void): void {
+    this.secondaryDialogHandler = handler;
+  }
+
+  private openSecondary(view: 'saves' | 'sound'): void {
+    if (!this.open || !this.secondaryDialogHandler) return;
+    this.suspendForSecondaryDialog();
+    this.secondaryDialogHandler(view);
+  }
+
+  /** Temporarily hides the pause modal while a secondary dialog (Audio / Save) is active. */
+  suspendForSecondaryDialog(): void {
+    if (!this.open) return;
+    this.suspended = true;
+    this.rootEl.hidden = true;
+    this.stopMapPulseLoop();
+  }
+
+  /** Restores the pause modal right back to the tab where the player left off. */
+  resumeFromSecondaryDialog(): void {
+    if (!this.open) return;
+    this.suspended = false;
+    this.rootEl.hidden = false;
+    this.syncTabs();
+    this.refreshContent();
+  }
+
   isOpen(): boolean {
-    return this.open;
+    return this.open && !this.suspended;
   }
 
   toggle(tab: PauseTab): void {
-    if (this.open && this.activeTab === tab) {
+    if (this.open && !this.suspended && this.activeTab === tab) {
       this.close();
     } else {
       this.openWithTab(tab);
@@ -112,9 +146,9 @@ export class PauseScreen {
 
   openWithTab(tab: PauseTab): void {
     this.open = true;
+    this.suspended = false;
     this.activeTab = tab;
     this.mapViewMode = 'auto';
-    this.saveFeedbackMessage = null;
     this.engine.setPauseScreenOpen(true);
     this.rootEl.hidden = false;
     this.syncTabs();
@@ -124,6 +158,7 @@ export class PauseScreen {
   close(): void {
     if (!this.open) return;
     this.open = false;
+    this.suspended = false;
     this.engine.setPauseScreenOpen(false);
     this.rootEl.hidden = true;
     this.stopMapPulseLoop();
@@ -298,60 +333,6 @@ export class PauseScreen {
       `;
     }).join('');
 
-    const currentRestore = resolveRestoreLocation(snap.mapDef.id);
-    const saveSlotsHtml = this.engine
-      .getSaveSlotSummaries()
-      .map(({ slot, summary }) => {
-        const slotTitle = t('inv.saves.slotLabel', { slot });
-        if (!summary) {
-          return `
-            <div class="inv-save-slot empty">
-              <div class="inv-save-info">
-                <div class="inv-save-head">
-                  <strong>${slotTitle}</strong>
-                  <span class="inv-save-tag empty">EMPTY</span>
-                </div>
-                <div class="inv-save-meta">${t('inv.saves.empty')}</div>
-              </div>
-              <div class="inv-save-actions">
-                <button type="button" class="inv-save-btn primary" data-save-slot="${slot}">${t('inv.saves.saveBtn')}</button>
-                <button type="button" class="inv-save-btn" data-load-slot="${slot}" disabled>${t('inv.saves.loadBtn')}</button>
-              </div>
-            </div>
-          `;
-        }
-
-        const dateObj = new Date(summary.savedAtIso);
-        const timeStr = Number.isNaN(dateObj.getTime())
-          ? ''
-          : dateObj.toLocaleString(undefined, {
-              month: 'short',
-              day: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-            });
-
-        return `
-          <div class="inv-save-slot occupied">
-            <div class="inv-save-info">
-              <div class="inv-save-head">
-                <strong>${slotTitle}</strong>
-                <span class="inv-save-tag">LV ${summary.level} • ${summary.avatar.toUpperCase()} • ${summary.gold} G</span>
-                ${timeStr ? `<span class="inv-save-time">${timeStr}</span>` : ''}
-              </div>
-              <div class="inv-save-meta">${t('inv.saves.savedFrom', { place: summary.savedMapName })} • Fuel ${summary.naniteFuel}% • Docs ${summary.readLoreCount}</div>
-              <div class="inv-save-respawn">${t('inv.saves.restoreTo', { place: summary.restoreLabel })}</div>
-            </div>
-            <div class="inv-save-actions">
-              <button type="button" class="inv-save-btn primary" data-save-slot="${slot}">${t('inv.saves.overwriteBtn')}</button>
-              <button type="button" class="inv-save-btn load" data-load-slot="${slot}">${t('inv.saves.loadBtn')}</button>
-              <button type="button" class="inv-save-btn danger" data-delete-slot="${slot}" title="Clear Slot ${slot}">${t('inv.saves.deleteBtn')}</button>
-            </div>
-          </div>
-        `;
-      })
-      .join('');
-
     let dungeonHtml = '';
     if (isDungeon && dProg) {
       const artifacts = dProg.artifacts ?? [];
@@ -435,16 +416,6 @@ export class PauseScreen {
           <h3>${t('inv.section.salvage')}</h3>
           <div class="inv-chips">${salvageHtml}</div>
         </section>
-
-        <section class="inv-card save-card">
-          <h3>${t('inv.section.saves')}</h3>
-          <div class="inv-save-note">
-            ${t('inv.saves.note')}
-            <span class="inv-save-current">Saving now sets respawn to: <strong>${currentRestore.label}</strong></span>
-          </div>
-          ${this.saveFeedbackMessage ? `<div class="inv-save-feedback">${this.saveFeedbackMessage}</div>` : ''}
-          <div class="inv-saves-list">${saveSlotsHtml}</div>
-        </section>
       </div>
     `;
 
@@ -463,36 +434,6 @@ export class PauseScreen {
         const fid = btn.dataset.foodId;
         if (fid) {
           this.engine.eatFoodFromInventory(fid);
-          this.renderInventoryView();
-        }
-      });
-    });
-
-    this.panelInv.querySelectorAll<HTMLButtonElement>('[data-save-slot]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const slot = Number(btn.dataset.saveSlot);
-        if (this.engine.saveGameToSlot(slot)) {
-          this.saveFeedbackMessage = `Saved to Slot ${slot} — Respawn point: ${currentRestore.label}`;
-          this.renderInventoryView();
-        }
-      });
-    });
-
-    this.panelInv.querySelectorAll<HTMLButtonElement>('[data-load-slot]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const slot = Number(btn.dataset.loadSlot);
-        if (this.engine.loadGameFromSlot(slot)) {
-          this.saveFeedbackMessage = null;
-          this.close();
-        }
-      });
-    });
-
-    this.panelInv.querySelectorAll<HTMLButtonElement>('[data-delete-slot]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const slot = Number(btn.dataset.deleteSlot);
-        if (this.engine.clearSaveSlot(slot)) {
-          this.saveFeedbackMessage = `Cleared Slot ${slot}.`;
           this.renderInventoryView();
         }
       });
