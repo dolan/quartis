@@ -46,7 +46,74 @@ function moveFocusInContainer(container: HTMLElement | null, delta: number): voi
         ? 0
         : items.length - 1
       : (curIdx + delta + items.length) % items.length;
-  items[nextIdx].focus();
+  const target = items[nextIdx];
+  target.focus();
+  target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function getActivePausePanel(): HTMLElement | null {
+  const panels = ['pause-panel-inv', 'pause-panel-archive', 'pause-panel-map'];
+  for (const id of panels) {
+    const el = document.getElementById(id);
+    if (el && !el.hidden) return el;
+  }
+  return document.getElementById('pause-screen');
+}
+
+function movePauseMenuFocus(delta: number): void {
+  const activePanel = getActivePausePanel();
+  const panelItems = getFocusableControls(activePanel);
+  if (panelItems.length > 0) {
+    moveFocusInContainer(activePanel, delta);
+  } else {
+    moveFocusInContainer(document.getElementById('pause-screen'), delta);
+  }
+}
+
+function cyclePauseTab(delta: -1 | 1): void {
+  const root = document.getElementById('pause-screen');
+  const order: Array<'inventory' | 'archive' | 'map'> = ['inventory', 'archive', 'map'];
+  const curTabEl = root?.querySelector<HTMLButtonElement>('.pause-tabs button[data-active="true"]');
+  const curIdx =
+    curTabEl?.id === 'pause-tab-archive' ? 1 : curTabEl?.id === 'pause-tab-map' ? 2 : 0;
+  const nextIdx = (curIdx + delta + order.length) % order.length;
+  pauseScreen.setTab(order[nextIdx]);
+  const firstInPanel = getFocusableControls(getActivePausePanel())[0];
+  if (firstInPanel) {
+    firstInPanel.focus();
+  }
+}
+
+function activateFocusedButton(container: HTMLElement | null, fallbackSelector?: string): void {
+  const active = document.activeElement;
+  if (active instanceof HTMLButtonElement && container?.contains(active) && !active.disabled) {
+    active.click();
+    return;
+  }
+  if (fallbackSelector) {
+    const fb = container?.querySelector<HTMLButtonElement>(fallbackSelector);
+    if (fb && !fb.disabled) {
+      fb.click();
+      return;
+    }
+  }
+  const first = getFocusableControls(container).find(
+    (el): el is HTMLButtonElement => el instanceof HTMLButtonElement,
+  );
+  first?.click();
+}
+
+function adjustFocusedRange(deltaSign: -1 | 1): boolean {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLInputElement) || active.type !== 'range') return false;
+  const step = Number(active.step) || 5;
+  const nextVal = Math.max(
+    Number(active.min) || 0,
+    Math.min(Number(active.max) || 100, Number(active.value) + deltaSign * step),
+  );
+  active.value = String(nextVal);
+  active.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
 }
 
 engine.onGamepadUiInput((input) => {
@@ -57,26 +124,9 @@ engine.onGamepadUiInput((input) => {
     } else if (input.navUp) {
       moveFocusInContainer(root, -1);
     } else if (input.navLeft || input.navRight) {
-      const active = document.activeElement;
-      if (active instanceof HTMLInputElement && active.type === 'range') {
-        const step = Number(active.step) || 5;
-        const nextVal = Math.max(
-          Number(active.min) || 0,
-          Math.min(Number(active.max) || 100, Number(active.value) + (input.navRight ? step : -step)),
-        );
-        active.value = String(nextVal);
-        active.dispatchEvent(new Event('input', { bubbles: true }));
-      }
+      adjustFocusedRange(input.navRight ? 1 : -1);
     } else if (input.attackPressed || input.startPressed) {
-      const active = document.activeElement;
-      if (active instanceof HTMLButtonElement && root?.contains(active) && !active.disabled) {
-        active.click();
-      } else {
-        const primary =
-          root?.querySelector<HTMLButtonElement>('.title-btn.primary') ??
-          getFocusableControls(root).find((el): el is HTMLButtonElement => el instanceof HTMLButtonElement);
-        primary?.click();
-      }
+      activateFocusedButton(root, '.title-btn.primary');
     } else if (input.itemPressed) {
       root?.querySelector<HTMLButtonElement>('#title-btn-back')?.click();
     }
@@ -90,12 +140,7 @@ engine.onGamepadUiInput((input) => {
     } else if (input.navUp) {
       moveFocusInContainer(root, -1);
     } else if (input.attackPressed) {
-      const active = document.activeElement;
-      if (active instanceof HTMLButtonElement && root?.contains(active) && !active.disabled) {
-        active.click();
-      } else {
-        getFocusableControls(root).find((el): el is HTMLButtonElement => el instanceof HTMLButtonElement)?.click();
-      }
+      activateFocusedButton(root);
     } else if (input.itemPressed || input.startPressed) {
       shopModal.close();
     }
@@ -104,22 +149,16 @@ engine.onGamepadUiInput((input) => {
 
   if (pauseScreen.isOpen()) {
     const root = document.getElementById('pause-screen');
-    if (input.lbPressed || input.rbPressed) {
-      const order: Array<'inventory' | 'archive' | 'map'> = ['inventory', 'archive', 'map'];
-      const curTabEl = root?.querySelector<HTMLButtonElement>('.pause-tabs button[data-active="true"]');
-      const curIdx =
-        curTabEl?.id === 'pause-tab-archive' ? 1 : curTabEl?.id === 'pause-tab-map' ? 2 : 0;
-      const nextIdx = (curIdx + (input.rbPressed ? 1 : -1) + order.length) % order.length;
-      pauseScreen.setTab(order[nextIdx]);
+    if (input.lbPressed || input.navLeft) {
+      cyclePauseTab(-1);
+    } else if (input.rbPressed || input.navRight) {
+      cyclePauseTab(1);
     } else if (input.navDown) {
-      moveFocusInContainer(root, 1);
+      movePauseMenuFocus(1);
     } else if (input.navUp) {
-      moveFocusInContainer(root, -1);
+      movePauseMenuFocus(-1);
     } else if (input.attackPressed) {
-      const active = document.activeElement;
-      if (active instanceof HTMLButtonElement && root?.contains(active) && !active.disabled) {
-        active.click();
-      }
+      activateFocusedButton(getActivePausePanel() ?? root);
     } else if (input.itemPressed || input.startPressed || input.backPressed) {
       pauseScreen.close();
     }
@@ -339,11 +378,75 @@ btnReset?.addEventListener('click', (e) => {
 
 window.setInterval(refreshDrawerStats, 250);
 
-// Keyboard shortcuts: I / Tab = Inventory, L = Lore Archive, M = Map, H = Quick-Eat Ration, Esc = Close, F2/F3 = Debug
+// Keyboard shortcuts & unified keyboard menu navigation across Title, Shop, and Pause Screens
 window.addEventListener('keydown', (e) => {
   if (titleScreen.isOpen()) {
+    const root = document.getElementById('title-screen');
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+      e.preventDefault();
+      moveFocusInContainer(root, 1);
+    } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault();
+      moveFocusInContainer(root, -1);
+    } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      if (adjustFocusedRange(-1)) e.preventDefault();
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      if (adjustFocusedRange(1)) e.preventDefault();
+    } else if (e.code === 'Enter' || e.code === 'Space') {
+      e.preventDefault();
+      activateFocusedButton(root, '.title-btn.primary');
+    } else if (e.code === 'Escape') {
+      e.preventDefault();
+      root?.querySelector<HTMLButtonElement>('#title-btn-back')?.click();
+    }
     return;
   }
+
+  if (shopModal.isOpen()) {
+    const root = document.getElementById('shop-screen');
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+      e.preventDefault();
+      moveFocusInContainer(root, 1);
+      return;
+    } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault();
+      moveFocusInContainer(root, -1);
+      return;
+    } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') {
+      e.preventDefault();
+      activateFocusedButton(root);
+      return;
+    } else if (e.code === 'Escape') {
+      e.preventDefault();
+      shopModal.close();
+      return;
+    }
+  }
+
+  if (pauseScreen.isOpen()) {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      e.preventDefault();
+      cyclePauseTab(-1);
+      return;
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      e.preventDefault();
+      cyclePauseTab(1);
+      return;
+    } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+      e.preventDefault();
+      movePauseMenuFocus(1);
+      return;
+    } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault();
+      movePauseMenuFocus(-1);
+      return;
+    } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') {
+      e.preventDefault();
+      activateFocusedButton(getActivePausePanel() ?? document.getElementById('pause-screen'));
+      return;
+    }
+  }
+
   if (e.code === 'KeyH') {
     if (!pauseScreen.isOpen() && !shopModal.isOpen()) {
       e.preventDefault();

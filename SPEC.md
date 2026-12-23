@@ -81,7 +81,7 @@ All input sources normalize in `src/input/InputManager.ts` into `InputState` (`m
 ---
 
 ## 6. Zelda-Style Modal Pause Screen (Inventory, Lore Archive & Fog-of-War Map)
-Implemented in `src/ui/PauseScreen.ts`, `src/render/MiniMapRenderer.ts`, and `src/systems/Exploration.ts`. Opening freezes all simulation ticks cleanly.
+Implemented in `src/ui/PauseScreen.ts`, `src/render/MiniMapRenderer.ts`, and `src/systems/Exploration.ts`. Opening freezes all simulation ticks cleanly. Supports unified navigation across all control surfaces: **Left / Right** (`D-Pad L/R`, Left Stick L/R, `A`/`D`, `←`/`→`, or `LB`/`RB`) switches tabs (`STATUS & INV` ↔ `ARCHIVE` ↔ `MAP`), **Up / Down** (`D-Pad U/D`, Left Stick U/D, `W`/`S`, `↑`/`↓`) moves focus smoothly across active panel actions with auto-scroll, and **Confirm** (`A` / `Enter` / `Space` / `E`) activates the highlighted control.
 
 1. **STATUS & INV Tab (`I` / `Tab`):**
    * Advanced character status (Avatar, Level, HP/XP bars, base + gear ATK/DEF, Speed, Nanite Fuel, Goldsmith Scrip, Meteors, Astral Orbs, Rebirth count, archived doc count).
