@@ -4,6 +4,9 @@ import type { RegionTheme } from '../types/world.ts';
 export type AreaMusicTrack =
   | 'title'
   | 'terrelsa'
+  | 'coastal'
+  | 'mountains'
+  | 'rocky_plains'
   | 'safe_town'
   | 'boss_fight'
   | 'stratoa'
@@ -14,6 +17,9 @@ export type AreaMusicTrack =
 const TRACK_FILES: Record<AreaMusicTrack, string> = {
   title: 'assets/music/quartis-theme-song.mp3',
   terrelsa: 'assets/music/terrelsa.mp3',
+  coastal: 'assets/music/coastal.mp3',
+  mountains: 'assets/music/mountains.mp3',
+  rocky_plains: 'assets/music/rocky-plains.mp3',
   safe_town: 'assets/music/safe-town.mp3',
   boss_fight: 'assets/music/boss-fight.mp3',
   stratoa: 'assets/music/stratoa.mp3',
@@ -42,12 +48,19 @@ function musicAssetUrl(relativePath: string): string {
  * Note: `quartis-theme-song.mp3` is intentionally reserved for the future title screen.
  */
 export function resolveMusicTrackForMap(mapId: string, theme?: RegionTheme): AreaMusicTrack {
-  if (mapId === 'stratoa' || theme === 'stratoa') return 'stratoa';
-  if (mapId === 'aquatis' || theme === 'aquatis') return 'aquatis';
-  if (mapId === 'magmasa' || theme === 'magmasa') return 'magmasa';
-  if (mapId === 'quartis' || mapId === 'dead_drop' || theme === 'quartis' || theme === 'dead_drop') {
+  // 1. Dungeons & their annexes
+  if (mapId.startsWith('stratoa') || theme === 'stratoa') return 'stratoa';
+  if (mapId.startsWith('aquatis') || theme === 'aquatis') return 'aquatis';
+  if (mapId.startsWith('magmasa') || theme === 'magmasa') return 'magmasa';
+  if (
+    mapId.startsWith('quartis') ||
+    mapId.startsWith('dead_drop') ||
+    theme === 'quartis' ||
+    (theme === 'dead_drop' && !mapId.startsWith('ow_'))
+  ) {
     return 'quartis';
   }
+  // 2. Safe villages & building interiors
   if (
     theme === 'terresla_village' ||
     theme === 'interior' ||
@@ -56,6 +69,20 @@ export function resolveMusicTrackForMap(mapId: string, theme?: RegionTheme): Are
   ) {
     return 'safe_town';
   }
+  // 3. Contiguous Terresla Overworld macro-regions:
+  // - Eastern watery wetlands & Aquatis coastline -> coastal.mp3
+  if (theme === 'terresla_wetland') {
+    return 'coastal';
+  }
+  // - Northern volcanic rim, The Flank mountains & Dead Drop highlands -> mountains.mp3
+  if (theme === 'terresla_mountain' || theme === 'terresla_volcanic' || theme === 'dead_drop') {
+    return 'mountains';
+  }
+  // - Southern & central rocky badlands and karst plains -> rocky-plains.mp3
+  if (theme === 'terresla_badlands' || theme === 'terresla_karst') {
+    return 'rocky_plains';
+  }
+  // - Central Amber Grasslands & Canopy Forests -> terrelsa.mp3
   return 'terrelsa';
 }
 

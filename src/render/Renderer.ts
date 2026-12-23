@@ -858,19 +858,44 @@ export class Renderer {
       case 'portal': {
         const v = cell.variant ?? 0;
         if (v >= 10 && v <= 13) {
-          // Seamless Overworld Road/Trail Border Crossing with crisp directional chevron
-          const roadImg = getTerrainTile('road_stone');
-          if (roadImg) {
-            ctx.drawImage(roadImg, px, py, TILE_SIZE, TILE_SIZE);
+          // Seamless Overworld Border Crossing: match paved road ONLY when an actual road meets this border;
+          // otherwise render the native biome ground tile (grass, forest moss, marsh, volcanic ash, basalt, karst)!
+          const inwardTx = v === 12 ? tx + 1 : v === 13 ? tx - 1 : tx;
+          const inwardTy = v === 10 ? ty + 1 : v === 11 ? ty - 1 : ty;
+          const inwardCell = map.getTile(inwardTx, inwardTy, z);
+          const isPavedRoad = inwardCell.kind === 'accent' && (inwardCell.variant ?? 0) === 0;
+
+          if (isPavedRoad) {
+            const roadImg = getTerrainTile('road_stone');
+            if (roadImg) {
+              ctx.drawImage(roadImg, px, py, TILE_SIZE, TILE_SIZE);
+            } else {
+              ctx.fillStyle = palette.road;
+              ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+              ctx.fillStyle = palette.roadTile;
+              ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+            }
           } else {
-            ctx.fillStyle = palette.road;
-            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-            ctx.fillStyle = palette.roadTile;
+            drawBaseGround();
+            // Subtle natural-trail sheen so wild border exits blend with the biome while staying clear
+            ctx.fillStyle =
+              theme === 'terresla_wetland'
+                ? 'rgba(56, 189, 248, 0.14)'
+                : theme === 'terresla_volcanic' || theme === 'terresla_mountain'
+                  ? 'rgba(251, 146, 60, 0.14)'
+                  : theme === 'terresla_karst'
+                    ? 'rgba(192, 132, 252, 0.14)'
+                    : 'rgba(250, 204, 21, 0.10)';
             ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
           }
 
-          const pulse = 0.55 + Math.sin(timeSec * 4) * 0.3;
-          ctx.fillStyle = `rgba(250, 204, 21, ${pulse})`;
+          const pulse = 0.6 + Math.sin(timeSec * 4) * 0.3;
+          ctx.fillStyle =
+            theme === 'terresla_wetland'
+              ? `rgba(125, 211, 252, ${pulse})`
+              : theme === 'terresla_karst'
+                ? `rgba(216, 180, 254, ${pulse})`
+                : `rgba(250, 204, 21, ${pulse})`;
           ctx.beginPath();
           if (v === 10) {
             ctx.moveTo(px + 16, py + 6);
@@ -1206,36 +1231,87 @@ export class Renderer {
       }
 
       case 'stairs': {
+        const upDir = cell.stairs?.upDir ?? 'up';
+        const angle =
+          upDir === 'right'
+            ? Math.PI / 2
+            : upDir === 'down'
+              ? Math.PI
+              : upDir === 'left'
+                ? -Math.PI / 2
+                : 0;
         const stairsImg = getTerrainTile('stairs_stone');
+
+        ctx.save();
+        ctx.translate(px + TILE_SIZE / 2, py + TILE_SIZE / 2);
+        if (angle !== 0) {
+          ctx.rotate(angle);
+        }
+
         if (stairsImg) {
-          ctx.drawImage(stairsImg, px, py, TILE_SIZE, TILE_SIZE);
+          ctx.drawImage(stairsImg, -TILE_SIZE / 2, -TILE_SIZE / 2, TILE_SIZE, TILE_SIZE);
         } else {
           const stepCount = 5;
           const stepH = TILE_SIZE / stepCount;
           for (let i = 0; i < stepCount; i++) {
-            const sy = py + i * stepH;
-            const shade = 128 - i * 11;
+            const sy = -TILE_SIZE / 2 + i * stepH;
+            const shade = 138 - i * 13;
             ctx.fillStyle = `rgb(${shade}, ${shade + 8}, ${shade + 12})`;
-            ctx.fillRect(px, sy, TILE_SIZE, stepH);
+            ctx.fillRect(-TILE_SIZE / 2, sy, TILE_SIZE, stepH);
           }
         }
+
+        // Subtle ascent lighting gradient (brighter at high top edge, deeper shadow at low base)
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.fillRect(-TILE_SIZE / 2 + 4, -TILE_SIZE / 2 + 1, TILE_SIZE - 8, 3);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.fillRect(-TILE_SIZE / 2 + 4, TILE_SIZE / 2 - 4, TILE_SIZE - 8, 4);
+
+        ctx.restore();
         break;
       }
 
       case 'ledge': {
         drawBaseGround();
+        const dropDir = cell.ledge?.dropDir ?? 'down';
+        // Base orientation is dropDir === 'down' (lip & chevron on south edge)
+        const angle =
+          dropDir === 'left'
+            ? Math.PI / 2
+            : dropDir === 'up'
+              ? Math.PI
+              : dropDir === 'right'
+                ? -Math.PI / 2
+                : 0;
+        const ledgeImg = getPropSprite('prop_ledge_jump');
+
+        ctx.save();
+        ctx.translate(px + TILE_SIZE / 2, py + TILE_SIZE / 2);
+        if (angle !== 0) {
+          ctx.rotate(angle);
+        }
+
+        // Crisp notched cliff-lip along the exact drop edge
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
+        ctx.fillRect(-TILE_SIZE / 2 + 1, TILE_SIZE / 2 - 4, TILE_SIZE - 2, 4);
         ctx.fillStyle = '#facc15';
-        ctx.globalAlpha = 0.65;
-        ctx.fillRect(px + 2, py + TILE_SIZE - 3, TILE_SIZE - 4, 2.5);
+        ctx.globalAlpha = 0.85;
+        ctx.fillRect(-TILE_SIZE / 2 + 2, TILE_SIZE / 2 - 3.5, TILE_SIZE - 4, 2);
         ctx.globalAlpha = 1;
 
-        ctx.fillStyle = '#fef08a';
-        ctx.beginPath();
-        ctx.moveTo(px + 16, py + TILE_SIZE - 5);
-        ctx.lineTo(px + 12, py + TILE_SIZE - 10);
-        ctx.lineTo(px + 20, py + TILE_SIZE - 10);
-        ctx.closePath();
-        ctx.fill();
+        if (ledgeImg) {
+          ctx.drawImage(ledgeImg, -10, -10, 20, 20);
+        } else {
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.moveTo(0, TILE_SIZE / 2 - 6);
+          ctx.lineTo(-4.5, TILE_SIZE / 2 - 11.5);
+          ctx.lineTo(4.5, TILE_SIZE / 2 - 11.5);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        ctx.restore();
         break;
       }
 

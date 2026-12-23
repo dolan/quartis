@@ -2,9 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { MusicManager, resolveMusicTrackForMap } from '../MusicManager.ts';
 
 describe('Area Music Routing & MusicManager', () => {
-  it('routes Terresla overworld to terrelsa.mp3 and safe villages/interiors to safe-town.mp3', () => {
-    expect(resolveMusicTrackForMap('ow_0_0', 'terresla_grassland')).toBe('terrelsa');
-    expect(resolveMusicTrackForMap('ow_3_2', 'terresla_forest')).toBe('terrelsa');
+  it('routes Terresla overworld macro-regions to contiguous themes and safe villages/interiors to safe-town.mp3', () => {
+    expect(resolveMusicTrackForMap('ow_D2', 'terresla_grassland')).toBe('terrelsa');
+    expect(resolveMusicTrackForMap('ow_C1', 'terresla_forest')).toBe('terrelsa');
+    expect(resolveMusicTrackForMap('ow_C5', 'terresla_wetland')).toBe('coastal');
+    expect(resolveMusicTrackForMap('ow_A2', 'terresla_mountain')).toBe('mountains');
+    expect(resolveMusicTrackForMap('ow_A5', 'terresla_volcanic')).toBe('mountains');
+    expect(resolveMusicTrackForMap('ow_A7', 'dead_drop')).toBe('mountains');
+    expect(resolveMusicTrackForMap('ow_E3', 'terresla_badlands')).toBe('rocky_plains');
+    expect(resolveMusicTrackForMap('ow_F6', 'terresla_karst')).toBe('rocky_plains');
     expect(resolveMusicTrackForMap('village_charterdown', 'terresla_village')).toBe('safe_town');
     expect(resolveMusicTrackForMap('int_player_quarters', 'interior')).toBe('safe_town');
     expect(resolveMusicTrackForMap('village_locksmouth', 'terresla_village')).toBe('safe_town');

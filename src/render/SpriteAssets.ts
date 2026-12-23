@@ -186,6 +186,7 @@ const PROP_KEYS = [
   'portal_door',
   'portal_gate',
   'prop_scuttle_charge',
+  'prop_ledge_jump',
   'switch_off',
   'switch_on',
   'furniture_cot',
