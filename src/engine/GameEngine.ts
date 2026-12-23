@@ -463,6 +463,8 @@ export class GameEngine {
 
     this.npcs = (mapDef.npcs ?? []).map((ns) => {
       const pos = this.map.tileCenter(ns.tileX, ns.tileY);
+      const patrolRadiusPx = ns.patrolRadiusPx ?? 0;
+      const speed = ns.speed ?? (patrolRadiusPx > 0 ? 26 : 0);
       return {
         id: ns.id,
         name: ns.name,
@@ -472,6 +474,17 @@ export class GameEngine {
         y: pos.y,
         z: ns.z,
         facing: ns.facing ?? 'down',
+        radius: 9,
+        hop: createIdleHop(),
+        spawnX: pos.x,
+        spawnY: pos.y,
+        patrolRadiusPx,
+        patrolTargetX: pos.x,
+        patrolTargetY: pos.y,
+        patrolWaitMs: 600 + Math.random() * 1400,
+        speed,
+        moving: false,
+        animTime: Math.random() * 6,
         villageId: ns.villageId,
         dialogue: ns.dialogue,
       };
@@ -963,6 +976,7 @@ export class GameEngine {
       callbacks,
     );
 
+    this.updateNpcs(dt, dtMs);
     this.updateDropsChestsAndNpcs(inputState, dtMs);
     this.updateMiniBossAndAmbientSpawns(dtMs);
     this.cleanupDeadEntities(dtMs);
@@ -1353,7 +1367,77 @@ export class GameEngine {
     return null;
   }
 
+  private updateNpcs(dt: number, dtMs: number): void {
+    for (const npc of this.npcs) {
+      npc.animTime += dt;
+      if (npc.patrolRadiusPx <= 0 || npc.speed <= 0) {
+        npc.moving = false;
+        continue;
+      }
+
+      // Stop and face the player when they walk up to chat
+      const toPlayerX = this.player.x - npc.x;
+      const toPlayerY = this.player.y - npc.y;
+      const distToPlayer = Math.hypot(toPlayerX, toPlayerY);
+      if (npc.z === this.player.z && distToPlayer <= 48) {
+        npc.moving = false;
+        npc.facing = resolveCardinalFacing(toPlayerX, toPlayerY, npc.facing);
+        npc.patrolWaitMs = Math.max(npc.patrolWaitMs, 900);
+        continue;
+      }
+
+      if (npc.patrolWaitMs > 0) {
+        npc.patrolWaitMs -= dtMs;
+        npc.moving = false;
+        continue;
+      }
+
+      const dx = npc.patrolTargetX - npc.x;
+      const dy = npc.patrolTargetY - npc.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 4) {
+        npc.moving = false;
+        npc.patrolWaitMs = 1200 + Math.random() * 1900;
+        const angle = Math.random() * Math.PI * 2;
+        const r = 18 + Math.random() * Math.max(12, npc.patrolRadiusPx - 18);
+        npc.patrolTargetX = npc.spawnX + Math.cos(angle) * r;
+        npc.patrolTargetY = npc.spawnY + Math.sin(angle) * r;
+        continue;
+      }
+
+      const dirX = dx / dist;
+      const dirY = dy / dist;
+      npc.facing = resolveCardinalFacing(dirX, dirY, npc.facing);
+      npc.moving = true;
+
+      const res = moveEntityWithCollision(
+        npc,
+        dirX * npc.speed * dt,
+        dirY * npc.speed * dt,
+        this.map,
+        this.dungeonState,
+        this.playerState.keyTools,
+      );
+      if (res.blockedX || res.blockedY) {
+        npc.moving = false;
+        npc.patrolWaitMs = 900 + Math.random() * 1200;
+        const angle = Math.random() * Math.PI * 2;
+        const r = 16 + Math.random() * Math.max(12, npc.patrolRadiusPx - 16);
+        npc.patrolTargetX = npc.spawnX + Math.cos(angle) * r;
+        npc.patrolTargetY = npc.spawnY + Math.sin(angle) * r;
+      }
+    }
+  }
+
   private interactWithNpc(npc: NpcEntity): void {
+    // Turn toward the player when spoken to
+    if (npc.role === 'npc') {
+      npc.facing = resolveCardinalFacing(
+        this.player.x - npc.x,
+        this.player.y - npc.y,
+        npc.facing,
+      );
+    }
     const openOrStream = (
       roleLabel: string,
       body: string,

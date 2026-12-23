@@ -10,10 +10,10 @@ describe('Localization & Permanent Readable Archive', () => {
     expect(t('modal.pageIndicator', { page: 2, total: 4 })).toBe('PAGE 2 / 4');
 
     const diary = getLocalizedLore('lore_fathers_diary');
-    expect(diary.title).toContain('Private Log');
+    expect(diary.title).toContain('Watch Journal');
     expect(diary.pages.length).toBeGreaterThanOrEqual(4);
-    expect(diary.pages.join(' ')).toContain('hysteresis creep');
-    expect(diary.pages.join(' ')).toContain('ionized plasma snow');
+    expect(diary.pages.join(' ')).toContain('silent dish');
+    expect(diary.pages.join(' ')).toContain('blinding white snow');
   });
 
   it('archives collectible readables permanently without duplication', () => {

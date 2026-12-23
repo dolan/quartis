@@ -95,6 +95,17 @@ export interface NpcEntity {
   y: number;
   z: Elevation;
   facing: Direction;
+  radius: number;
+  hop: HopState;
+  spawnX: number;
+  spawnY: number;
+  patrolRadiusPx: number;
+  patrolTargetX: number;
+  patrolTargetY: number;
+  patrolWaitMs: number;
+  speed: number;
+  moving: boolean;
+  animTime: number;
   villageId?: 'locksmouth' | 'weirs_edge' | 'cinderstep' | 'karstwatch';
   dialogue: string;
 }

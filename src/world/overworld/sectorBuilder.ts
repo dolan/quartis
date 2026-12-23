@@ -612,18 +612,30 @@ function applySectorLandmark(
         z: 0,
         facing: 'down',
         dialogue:
-          'Tollgate Crossroads: No safe walls out here, kid—Syndicate raiders control the overpass. Goldsmith notes only; head East for the Karst Badlands or North for Charterdown.',
+          'Broker Solis: No polite walls out here, kid. Scrip talks, and the Warlord\'s boys own the dust east of the bridge. Funny how they never rob the kilns—just poison the relays.',
+      });
+      npcs.push({
+        id: 'npc_toll_drifter',
+        name: 'Tollgate Drifter',
+        role: 'npc',
+        tileX: 12,
+        tileY: 7,
+        z: 0,
+        facing: 'right',
+        patrolRadiusPx: 52,
+        speed: 25,
+        dialogue:
+          'Tollgate Drifter: Saw a Syndicate runner bragging about a "beam rifle" down in the Stratoa tubes. Eats fuel canisters like candy, though.',
       });
       npcs.push({
         id: 'npc_toll_cart',
         name: 'Convoy Noodle Cart',
         role: 'field_kitchen',
-        interactionMode: 'realtime',
         tileX: 29,
         tileY: 8,
         z: 0,
         facing: 'down',
-        dialogue: 'Quick spiced convoy noodles—full HP restored!',
+        dialogue: 'Spiced road rations—pay in scrip and pack \'em before the raiders jump you.',
       });
       zoneLabels.push({
         text: 'TOLLGATE (ROUGH HUB)',
@@ -687,13 +699,25 @@ function applySectorLandmark(
         id: 'npc_nadia_rough',
         name: 'Nadia (Cooling Rig)',
         role: 'fuel_vendor',
-        interactionMode: 'realtime',
         tileX: 13,
         tileY: 8,
         z: 0,
         facing: 'right',
         villageId: 'cinderstep',
-        dialogue: 'Cooling loop flushed and nanite canisters pressurized!',
+        dialogue: 'Cooled bunks and fresh canisters. Out here in the ash, staying alive costs real scrip.',
+      });
+      npcs.push({
+        id: 'npc_cinder_mikk',
+        name: 'Ash-Walker Mikk',
+        role: 'npc',
+        tileX: 18,
+        tileY: 9,
+        z: 0,
+        facing: 'down',
+        patrolRadiusPx: 56,
+        speed: 24,
+        dialogue:
+          'Ash-Walker Mikk: Don\'t trust the glowing bridges down in Magmasa. Every hop makes the safe timer shorter—like the stone remembers every step until you reset it.',
       });
       hazards.push({
         id: 'a5_eddy_rough',
@@ -758,13 +782,25 @@ function applySectorLandmark(
         id: 'npc_bell_rough',
         name: 'QM Bell (Field Supply)',
         role: 'fuel_vendor',
-        interactionMode: 'realtime',
         tileX: 22,
         tileY: 9,
         z: 0,
         facing: 'down',
         villageId: 'karstwatch',
-        dialogue: 'Quartermaster Bell: Nanite fuel & thermal shims topped off!',
+        dialogue: 'Last bunk before the pit. Sentinels out here chew through gear, so the rate isn\'t cheap.',
+      });
+      npcs.push({
+        id: 'npc_karst_yara',
+        name: 'Prospector Yara',
+        role: 'npc',
+        tileX: 18,
+        tileY: 9,
+        z: 0,
+        facing: 'left',
+        patrolRadiusPx: 54,
+        speed: 24,
+        dialogue:
+          'Prospector Yara: Everyone thinks the Warlord wants the crystal for himself. Nope. He just wants the ridge dish dead forever so nobody from the Rim ever comes knocking.',
       });
       zoneLabels.push({
         text: 'KARSTWATCH (ROUGH OUTPOST)',

@@ -127,6 +127,10 @@ export interface NpcSpawn {
   facing?: Direction;
   villageId?: 'locksmouth' | 'weirs_edge' | 'cinderstep' | 'karstwatch';
   dialogue: string;
+  /** Optional wander radius in pixels for moving townsfolk & frontier locals. */
+  patrolRadiusPx?: number;
+  /** Optional stroll speed in px/s (defaults to 26 when patrolRadiusPx > 0). */
+  speed?: number;
 }
 
 /**

@@ -113,7 +113,8 @@ Every staging village must include three standard utility stations: **(1) Nanite
 | :--- | :--- | :--- |
 | **INV-LORE-01** | **All Player-Facing Text Is Localizable** | Every readable diary, book, note, field log, road sign, and UI string must be keyed in `src/i18n/locales/*.ts` (starting with `en.ts`) rather than hardcoded in map or UI files. |
 | **INV-LORE-02** | **Collectible Readables Archive Permanently** | Physical documents (`diary`, `book`, `note`, `log`) with `storesInInventory: true` are permanently recorded in `PlayerState.readLoreIds` upon reading and can be paged through later in the Inventory Archive (`L`). |
-| **INV-LORE-03** | **Informational NPCs & Signs Stay In-World** | **Informational NPCs NEVER archive their dialogue into player inventory**—players must visit them in person (`modal` for story/printers, `realtime` marquee for quick kitchens/fuel rigs). Roadside signs (`kind: 'sign'`, `storesInInventory: false`) remain fixed in the world. |
+| **INV-LORE-03** | **Informational NPCs & Signs Stay In-World** | **Informational NPCs NEVER archive their dialogue into player inventory**—players must visit them in person (`modal` for story/printers/shops, `realtime` marquee for ambient chatter). Roadside signs (`kind: 'sign'`, `storesInInventory: false`) remain fixed in the world. |
+| **INV-LORE-04** | **Cryptic In-Game Delivery (Show, Don't Lecture)** | Keep the complete hard-sci-fi technical explanations in `STORYPLAY.md` and `WORLD_INVARIANTS.md`, but write **in-game NPC dialogue and readable scraps** in earthy, fragmented, cryptic frontier voice—half-remembered rumors, local slang, and partial clues spread across moving townsfolk and hidden notes so players piece the mystery together through exploration. |
 
 ### Canonical Collectible Lore Catalog (Localized in `src/i18n/locales/en.ts`)
 | Lore ID | Kind | Location | Core Lore Delivered |

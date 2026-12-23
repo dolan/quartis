@@ -155,11 +155,12 @@ export function drawNpcSprite(
 ): void {
   const px = Math.round(npc.x);
   const py = Math.round(npc.y);
+  const walkBob = npc.moving ? Math.round(Math.sin(npc.animTime * 11) * 1.1) : 0;
 
   drawShadow(ctx, px, py + 7, 10, 4.5, 0.36);
 
   ctx.save();
-  ctx.translate(px, py);
+  ctx.translate(px, py + walkBob);
 
   const stationPropKey =
     npc.role === 'matter_printer'
