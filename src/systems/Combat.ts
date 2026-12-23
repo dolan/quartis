@@ -17,11 +17,37 @@ import { getEffectiveAttack, getEffectiveDefense } from './Progression.ts';
 
 let nextProjectileId = 1;
 
+export type PlayerDamageKind = 'beam' | 'bite' | 'touch';
+
 export interface CombatCallbacks {
   onEnemyDamaged: (enemy: EnemyEntity, damage: number) => void;
   onEnemyKilled: (enemy: EnemyEntity) => void;
-  onPlayerDamaged: (damage: number) => void;
+  onPlayerDamaged: (damage: number, damageKind?: PlayerDamageKind, sourceEnemy?: EnemyEntity) => void;
   onDropCollected: (drop: DropEntity) => void;
+}
+
+/**
+ * Classifies contact/attack damage from an enemy archetype for SFX & feedback:
+ * - Predatory/organic fauna (`stalker`, `basin_leviathan`, `basalt_mite`) inflict bite damage
+ * - Energy constructs & particle-lance troopers (`kiln_drone`, `karst_sentinel`, beam mini-bosses) inflict beam damage
+ * - General humanoid/physical collisions (`pirate`, fallback) inflict touch damage
+ */
+export function resolveEnemyDamageKind(enemy: EnemyEntity): PlayerDamageKind {
+  if (
+    enemy.archetype === 'kiln_drone' ||
+    enemy.archetype === 'karst_sentinel' ||
+    enemy.weaponDrop?.weaponKind === 'particle_beam'
+  ) {
+    return 'beam';
+  }
+  if (
+    enemy.archetype === 'stalker' ||
+    enemy.archetype === 'basin_leviathan' ||
+    enemy.archetype === 'basalt_mite'
+  ) {
+    return 'bite';
+  }
+  return 'touch';
 }
 
 export function facingToAngle(facing: Direction): number {
@@ -666,7 +692,7 @@ export function updateEnemies(
         player.knockbackVx = ((player.x - enemy.x) / norm) * COMBAT_CONFIG.playerKnockbackSpeed;
         player.knockbackVy = ((player.y - enemy.y) / norm) * COMBAT_CONFIG.playerKnockbackSpeed;
 
-        callbacks.onPlayerDamaged(damage);
+        callbacks.onPlayerDamaged(damage, resolveEnemyDamageKind(enemy), enemy);
       }
     }
   }

@@ -1,7 +1,7 @@
 import { TILE_SIZE } from '../config/game.ts';
 import type { PlayerEntity } from '../types/entities.ts';
 import type { DungeonLocalState, PlayerState } from '../types/state.ts';
-import type { HazardDef } from '../types/world.ts';
+import type { HazardDef, HazardKind } from '../types/world.ts';
 import type { TileMap } from '../world/TileMap.ts';
 import { moveEntityWithCollision } from './Physics.ts';
 
@@ -83,7 +83,7 @@ export function updateHazardsOnPlayer(
   dungeonState: DungeonLocalState,
   timeSec: number,
   dt: number,
-  onHazardDamage: (damage: number, label: string, color: string) => void,
+  onHazardDamage: (damage: number, label: string, color: string, kind?: HazardKind) => void,
 ): HazardTickResult {
   let spallationBlindAlpha = 0;
 
@@ -122,7 +122,7 @@ export function updateHazardsOnPlayer(
       if (!hasVisor) {
         spallationBlindAlpha = Math.max(spallationBlindAlpha, 0.45);
         if (player.iFramesMs <= 0) {
-          onHazardDamage(3, 'SPALLATION!', '#fde047');
+          onHazardDamage(3, 'SPALLATION!', '#fde047', h.kind);
         }
       }
       continue;
@@ -130,7 +130,7 @@ export function updateHazardsOnPlayer(
 
     if (h.kind === 'dielectric_arc') {
       if (!hasCladding && player.iFramesMs <= 0) {
-        onHazardDamage(5, 'ARC SHOCK!', '#38bdf8');
+        onHazardDamage(5, 'ARC SHOCK!', '#38bdf8', h.kind);
       }
       continue;
     }
@@ -138,7 +138,7 @@ export function updateHazardsOnPlayer(
     if (h.kind === 'eddy_hotspot') {
       if (player.iFramesMs <= 0) {
         const dmg = hasHeatSink ? 1 : 4;
-        onHazardDamage(dmg, 'QUENCH SPIKE!', '#fb923c');
+        onHazardDamage(dmg, 'QUENCH SPIKE!', '#fb923c', h.kind);
       }
       continue;
     }
@@ -146,7 +146,7 @@ export function updateHazardsOnPlayer(
     if (h.kind === 'hysteresis_pylon') {
       if (player.iFramesMs <= 0) {
         const dmg = hasResetFrame ? 1 : 3;
-        onHazardDamage(dmg, 'HYSTERESIS!', '#f472b6');
+        onHazardDamage(dmg, 'HYSTERESIS!', '#f472b6', h.kind);
       }
     }
   }

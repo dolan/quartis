@@ -201,6 +201,8 @@ export class TitleScreen {
     } else {
       const muted = this.engine.isMusicMuted();
       const volPct = Math.round(this.engine.getMusicVolume() * 100);
+      const sfxMuted = this.engine.isSfxMuted();
+      const sfxVolPct = Math.round(this.engine.getSfxVolume() * 100);
       panelHtml = `
         <div class="title-subpanel">
           <div class="title-subpanel-head">
@@ -233,6 +235,33 @@ export class TitleScreen {
                 max="100"
                 step="5"
                 value="${volPct}"
+              />
+            </div>
+            <div class="title-sound-row">
+              <div>
+                <strong>Sound Effects</strong>
+                <div class="title-subnote">Combat, footsteps, hazards, pickups, crafting &amp; UI</div>
+              </div>
+              <button
+                type="button"
+                class="title-mini-btn ${sfxMuted ? 'muted' : 'load'}"
+                id="title-btn-sfx-mute-toggle"
+              >
+                ${sfxMuted ? 'MUTED' : 'ON'}
+              </button>
+            </div>
+            <div class="title-sound-row slider-row">
+              <label for="title-sfx-vol-slider">
+                <strong>SFX Volume</strong>
+                <span id="title-sfx-vol-label">${sfxVolPct}%</span>
+              </label>
+              <input
+                id="title-sfx-vol-slider"
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value="${sfxVolPct}"
               />
             </div>
           </div>
@@ -369,6 +398,27 @@ export class TitleScreen {
       if (pct > 0 && this.engine.isMusicMuted()) {
         this.engine.toggleMusicMute();
         this.render();
+      }
+    });
+
+    this.rootEl.querySelector('#title-btn-sfx-mute-toggle')?.addEventListener('click', () => {
+      this.engine.toggleSfxMute();
+      this.render();
+    });
+
+    const sfxVolSlider = this.rootEl.querySelector<HTMLInputElement>('#title-sfx-vol-slider');
+    const sfxVolLabel = this.rootEl.querySelector<HTMLElement>('#title-sfx-vol-label');
+    sfxVolSlider?.addEventListener('input', () => {
+      const pct = Number(sfxVolSlider.value);
+      this.engine.setSfxVolume(pct / 100);
+      if (sfxVolLabel) {
+        sfxVolLabel.textContent = `${pct}%`;
+      }
+      if (pct > 0 && this.engine.isSfxMuted()) {
+        this.engine.toggleSfxMute();
+        this.render();
+      } else if (pct > 0) {
+        this.engine.playSfxPreview();
       }
     });
   }

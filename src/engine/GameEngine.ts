@@ -17,6 +17,7 @@ import {
 import type { ShopOpenPayload } from '../ui/ShopModal.ts';
 import { getLocalizedLore, t } from '../i18n/i18n.ts';
 import { MusicManager } from '../audio/MusicManager.ts';
+import { resolveFootstepSurfaceForMap, SfxManager } from '../audio/SfxManager.ts';
 import { InputManager } from '../input/InputManager.ts';
 import { Camera } from '../render/Camera.ts';
 import { HudRenderer, type SafeAreaInsets } from '../render/Hud.ts';
@@ -127,6 +128,7 @@ export class GameEngine {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly input: InputManager;
   private readonly music = new MusicManager();
+  private readonly sfx = new SfxManager();
   private readonly camera = new Camera();
   private readonly renderer = new Renderer();
   private readonly hud = new HudRenderer();
@@ -166,6 +168,7 @@ export class GameEngine {
   private nextAmbientEnemyId = 1;
   private lowNaniteToastCooldownMs = 0;
   private lockedDoorToastCooldownMs = 0;
+  private spinReadyPlayed = false;
   private latchedNpcId: string | null = null;
   private latchedReadableId: string | null = null;
   private readonly npcAutoTalkCooldowns = new Map<string, number>();
@@ -257,6 +260,8 @@ export class GameEngine {
     this.shopScreenOpen = open;
     if (open) {
       this.player.spinChargeMs = 0;
+      this.spinReadyPlayed = false;
+      this.sfx.setFootstepLoop(null);
     }
   }
 
@@ -267,6 +272,7 @@ export class GameEngine {
   purchaseFoodItem(foodId: string): BuyFoodResult {
     const res = buyFoodItem(this.playerState, foodId, 1);
     if (res.ok) {
+      this.sfx.play('shop_buy_refuel');
       this.spawnFloatingText(
         this.player.x,
         this.player.y,
@@ -281,6 +287,10 @@ export class GameEngine {
   purchaseRefuelStay(cost: number): RefuelStayResult {
     const res = payForRefuelStay(this.playerState, cost);
     if (res.ok) {
+      this.sfx.play('shop_buy_refuel');
+      if (res.hpRestored > 0) {
+        this.sfx.play('heal_life');
+      }
       this.spawnFloatingText(
         this.player.x,
         this.player.y,
@@ -295,6 +305,7 @@ export class GameEngine {
   eatFoodFromInventory(foodId: string): EatFoodResult {
     const res = eatFoodItem(this.playerState, foodId);
     if (res.ok) {
+      this.sfx.play('heal_life');
       this.spawnFloatingText(
         this.player.x,
         this.player.y,
@@ -309,6 +320,7 @@ export class GameEngine {
   quickEatBestFood(): EatFoodResult {
     const res = eatBestFoodInBattle(this.playerState);
     if (res.ok) {
+      this.sfx.play('heal_life');
       this.spawnFloatingText(
         this.player.x,
         this.player.y,
@@ -344,6 +356,7 @@ export class GameEngine {
     this.canvas.removeEventListener('pointerdown', this.onModalPointerDownBound);
     this.input.destroy();
     this.music.destroy();
+    this.sfx.destroy();
   }
 
   toggleMusicMute(): boolean {
@@ -362,6 +375,30 @@ export class GameEngine {
     this.music.setVolume(vol);
   }
 
+  toggleSfxMute(): boolean {
+    const muted = this.sfx.toggleMute();
+    if (!muted) {
+      this.sfx.play('weapon_switch');
+    }
+    return muted;
+  }
+
+  isSfxMuted(): boolean {
+    return this.sfx.isMuted();
+  }
+
+  getSfxVolume(): number {
+    return this.sfx.getVolume();
+  }
+
+  setSfxVolume(vol: number): void {
+    this.sfx.setVolume(vol);
+  }
+
+  playSfxPreview(): void {
+    this.sfx.play('pickup_common');
+  }
+
   hasActiveSession(): boolean {
     return this.sessionStarted;
   }
@@ -370,6 +407,8 @@ export class GameEngine {
     this.titleScreenOpen = open;
     if (open) {
       this.player.spinChargeMs = 0;
+      this.spinReadyPlayed = false;
+      this.sfx.setFootstepLoop(null);
       this.music.playTrack('title');
     } else {
       this.sessionStarted = true;
@@ -602,6 +641,8 @@ export class GameEngine {
     this.bossMusicActive = false;
     this.ambientSpawnTimerMs = 0;
     this.lowNaniteToastCooldownMs = 0;
+    this.spinReadyPlayed = false;
+    this.sfx.setFootstepLoop(null);
 
     // Register fog-of-war entry and reveal starting sightline around spawn
     this.exploration.markMapEntered(mapDef.id, mapDef.width, mapDef.height, mapDef.gridCoord);
@@ -619,11 +660,15 @@ export class GameEngine {
 
   setPauseScreenOpen(open: boolean): void {
     this.pauseScreenOpen = open;
+    if (open) {
+      this.sfx.setFootstepLoop(null);
+    }
   }
 
   selectActiveWeapon(weaponId: string) {
     const res = selectOwnedWeapon(this.playerState, weaponId);
     if (res.ok) {
+      this.sfx.play('weapon_switch');
       this.pushToast(
         `Active Weapon: ${res.item.name}`,
         res.item.weaponKind === 'particle_beam'
@@ -676,6 +721,7 @@ export class GameEngine {
       this.pushToast(`Save Failed (Slot ${slot})`, result.error, '#f87171', 2600);
       return false;
     }
+    this.sfx.play('save_ledger');
     this.pushToast(
       `Saved to Slot ${slot}`,
       `Respawn point: ${result.data.summary.restoreLabel}`,
@@ -708,6 +754,7 @@ export class GameEngine {
     this.activeModal = null;
     this.activeMarquee = null;
     this.loadMap(restore.mapId);
+    this.sfx.play('save_ledger');
     this.pushToast(
       `Loaded Slot ${slot} (LV ${this.playerState.level})`,
       `Respawned at ${restore.label}`,
@@ -870,11 +917,13 @@ export class GameEngine {
 
     // TITLE SCREEN / ZELDA PAUSE SCREEN / SHOP MODAL: freeze entire world simulation cleanly
     if (this.titleScreenOpen || this.pauseScreenOpen || this.shopScreenOpen) {
+      this.sfx.setFootstepLoop(null);
       return;
     }
 
     // MODAL PAUSE: Freeze all world action (player, enemies, projectiles, hazards, timers)
     if (this.activeModal !== null) {
+      this.sfx.setFootstepLoop(null);
       this.activeModal.openAgeMs += dtMs;
       const canAct = this.activeModal.openAgeMs >= MODAL_DISMISS_GUARD_MS;
       if (canAct) {
@@ -895,11 +944,16 @@ export class GameEngine {
         if (action === 'close') {
           this.activeModal = null;
         } else if (action === 'prev') {
+          const prevIdx = this.activeModal.pageIndex;
           this.activeModal.pageIndex = Math.max(0, this.activeModal.pageIndex - 1);
+          if (this.activeModal.pageIndex !== prevIdx) {
+            this.sfx.play('lore_archive_page');
+          }
           this.activeModal.openAgeMs = 120;
         } else if (action === 'next') {
           if (this.activeModal.pageIndex < this.activeModal.pages.length - 1) {
             this.activeModal.pageIndex += 1;
+            this.sfx.play('lore_archive_page');
             this.activeModal.openAgeMs = 120;
           } else {
             this.activeModal = null;
@@ -946,8 +1000,12 @@ export class GameEngine {
       if (portal) {
         if (portal.requiredKeyTool && !this.playerState.keyTools.includes(portal.requiredKeyTool)) {
           this.portalCooldownMs = 1500;
+          this.sfx.play('door_locked');
           this.pushToast('Access Blocked', `Requires ${portal.requiredKeyTool}`, '#f87171', 2800);
         } else {
+          if (!portal.isBorder) {
+            this.sfx.play('portal_transition');
+          }
           const { tx, ty } = this.map.worldToTile(this.player.x, this.player.y);
           let destX = portal.targetTileX;
           let destY = portal.targetTileY;
@@ -980,7 +1038,16 @@ export class GameEngine {
       this.dungeonState,
       this.elapsedSec,
       dt,
-      (damage, label, color) => {
+      (damage, label, color, kind) => {
+        if (kind === 'dielectric_arc') {
+          this.sfx.play('hazard_dielectric_arc');
+        } else if (kind === 'eddy_hotspot') {
+          this.sfx.play('hazard_quench_spike');
+        } else if (kind === 'spallation_vent') {
+          this.sfx.play('hazard_spallation');
+        } else if (kind === 'hysteresis_pylon') {
+          this.sfx.play('hazard_hysteresis');
+        }
         this.playerState.stats.hp = Math.max(0, this.playerState.stats.hp - damage);
         this.player.iFramesMs = COMBAT_CONFIG.playerIFramesMs;
         this.spawnFloatingText(this.player.x, this.player.y, this.player.z, `${label} -${damage}`, color);
@@ -994,12 +1061,20 @@ export class GameEngine {
 
     const callbacks: CombatCallbacks = {
       onEnemyDamaged: (enemy, damage) => {
+        this.sfx.play('enemy_hit');
         this.spawnFloatingText(enemy.x, enemy.y, enemy.z, `-${damage}`, '#fef08a');
       },
       onEnemyKilled: (enemy) => {
         this.handleEnemyKilled(enemy);
       },
-      onPlayerDamaged: (damage) => {
+      onPlayerDamaged: (damage, damageKind) => {
+        if (damageKind === 'beam') {
+          this.sfx.play('player_hit_beam');
+        } else if (damageKind === 'bite') {
+          this.sfx.play('player_hit_bite');
+        } else {
+          this.sfx.play('player_hit_touch');
+        }
         this.spawnFloatingText(this.player.x, this.player.y, this.player.z, `-${damage}`, '#f87171');
         if (this.playerState.stats.hp <= 0) {
           this.respawnPlayer();
@@ -1079,6 +1154,8 @@ export class GameEngine {
     if (p.hop.active) {
       p.moving = false;
       p.spinChargeMs = 0;
+      this.spinReadyPlayed = false;
+      this.sfx.setFootstepLoop(null);
       updateLedgeHop(p, dt);
       return;
     }
@@ -1086,6 +1163,8 @@ export class GameEngine {
     if (p.hitStunMs > 0) {
       p.hitStunMs = Math.max(0, p.hitStunMs - dtMs);
       p.spinChargeMs = 0;
+      this.spinReadyPlayed = false;
+      this.sfx.setFootstepLoop(null);
       moveEntityWithCollision(
         p,
         p.knockbackVx * dt,
@@ -1119,6 +1198,8 @@ export class GameEngine {
         this.playerState.keyTools,
       );
       if (hopTarget) {
+        this.sfx.setFootstepLoop(null);
+        this.sfx.play('ledge_hop');
         startLedgeHop(p, hopTarget);
         return;
       }
@@ -1135,6 +1216,8 @@ export class GameEngine {
     p.vx = input.moveX * speed;
     p.vy = input.moveY * speed;
 
+    const prevX = p.x;
+    const prevY = p.y;
     const moveRes = moveEntityWithCollision(
       p,
       p.vx * dt,
@@ -1144,11 +1227,23 @@ export class GameEngine {
       this.playerState.keyTools,
     );
 
+    const movedStep = Math.hypot(p.x - prevX, p.y - prevY) > 0.15;
+    if (hasMove && movedStep && !p.attack.active) {
+      this.sfx.setFootstepLoop(
+        resolveFootstepSurfaceForMap(this.map.data.id, this.map.data.theme),
+      );
+    } else {
+      this.sfx.setFootstepLoop(null);
+    }
+
     if (input.attackPressed) {
       const activeWeapon = this.playerState.equipment.weapon;
       if (activeWeapon?.weaponKind === 'particle_beam') {
         const res = fireParticleBeam(p, this.playerState, this.projectiles);
-        if (res === 'insufficient_nanites') {
+        if (res === 'fired') {
+          this.sfx.play('particle_beam_fire');
+        } else if (res === 'insufficient_nanites') {
+          this.sfx.play('low_nanites');
           this.spawnFloatingText(p.x, p.y, p.z, 'NO NANITES!', '#f87171');
           if (this.lowNaniteToastCooldownMs <= 0) {
             this.lowNaniteToastCooldownMs = 2400;
@@ -1160,21 +1255,35 @@ export class GameEngine {
             );
           }
           // Emergency close-range bash fallback so player is never softlocked mid-fight
-          startMeleeAttack(p);
+          if (startMeleeAttack(p)) {
+            this.sfx.play('melee_swing');
+          }
         }
-      } else {
-        startMeleeAttack(p);
+      } else if (startMeleeAttack(p)) {
+        this.sfx.play('melee_swing');
       }
     }
 
     const spinStatus = updateSpinCharge(p, this.playerState, input.attackHeld, dtMs);
-    if (spinStatus === 'released_spin') {
+    if (spinStatus === 'ready') {
+      if (!this.spinReadyPlayed) {
+        this.spinReadyPlayed = true;
+        this.sfx.play('spin_charge_ready');
+      }
+    } else if (spinStatus === 'released_spin') {
+      this.spinReadyPlayed = false;
+      this.sfx.play('spin_cleave');
       this.spawnFloatingText(p.x, p.y - 10, p.z, 'SPIN CLEAVE!', '#38bdf8');
+    } else {
+      this.spinReadyPlayed = false;
     }
 
     if (input.itemPressed) {
       p.spinChargeMs = 0;
-      launchBoomerang(p, this.playerState, this.projectiles);
+      this.spinReadyPlayed = false;
+      if (launchBoomerang(p, this.playerState, this.projectiles)) {
+        this.sfx.play('boomerang_throw');
+      }
     }
     if (input.eatPressed) {
       this.quickEatBestFood();
@@ -1194,6 +1303,7 @@ export class GameEngine {
         if (nearbyDoor.requiredKeyTool) {
           if (input.interactPressed || this.lockedDoorToastCooldownMs <= 0) {
             this.lockedDoorToastCooldownMs = 2600;
+            this.sfx.play('door_locked');
             const reqName = nearbyDoor.requiredKeyToolName ?? nearbyDoor.requiredKeyTool;
             if (input.interactPressed) {
               this.activeModal = {
@@ -1218,6 +1328,7 @@ export class GameEngine {
         } else if (nearbyDoor.requiresMiniBossDefeated) {
           if (input.interactPressed || this.lockedDoorToastCooldownMs <= 0) {
             this.lockedDoorToastCooldownMs = 2200;
+            this.sfx.play('door_locked');
             this.pushToast(
               'Mini-Boss Gate Sealed',
               'Defeat the area Mini-Boss to advance (retreat back to the entrance stays open)',
@@ -1228,6 +1339,7 @@ export class GameEngine {
         } else if (nearbyDoor.requiredSwitchId) {
           if (input.interactPressed || this.lockedDoorToastCooldownMs <= 0) {
             this.lockedDoorToastCooldownMs = 2200;
+            this.sfx.play('door_locked');
             this.pushToast(
               'Sealed Blast Bulkhead',
               'Find and flip the Busbar Breaker Switch in this dungeon to unseal.',
@@ -1238,6 +1350,7 @@ export class GameEngine {
         } else {
           const result = tryUnlockDoor(this.dungeonState, nearbyDoor.dungeonId, nearbyDoor.doorId);
           if (result === 'unlocked') {
+            this.sfx.play('door_unlock');
             const doorPos = this.map.tileCenter(nearbyDoor.tileX, nearbyDoor.tileY);
             this.spawnFloatingText(doorPos.x, doorPos.y, nearbyDoor.z, 'UNLOCKED!', '#fde047');
             this.pushToast(
@@ -1251,6 +1364,7 @@ export class GameEngine {
             (input.interactPressed || this.lockedDoorToastCooldownMs <= 0)
           ) {
             this.lockedDoorToastCooldownMs = 2200;
+            this.sfx.play('door_locked');
             this.pushToast(
               'Locked Dungeon Door',
               `Requires a key scoped to "${nearbyDoor.dungeonId}"`,
@@ -1272,6 +1386,7 @@ export class GameEngine {
       const steppingOn = Math.hypot(swCenter.x - p.x, swCenter.y - p.y) <= 14;
       if (input.interactPressed || steppingOn) {
         if (triggerDungeonSwitch(this.dungeonState, nearbySwitch.dungeonId, nearbySwitch.switchId)) {
+          this.sfx.play('breaker_switch');
           this.spawnFloatingText(swCenter.x, swCenter.y, nearbySwitch.z, 'BREAKER TRIPPED!', '#4ade80');
           this.activeMarquee = {
             id: `marquee_${nextUiId++}`,
@@ -1399,6 +1514,7 @@ export class GameEngine {
     if (newlyArchived) {
       this.spawnFloatingText(readable.x, readable.y, readable.z, 'ARCHIVED!', '#4ade80');
     }
+    this.sfx.play('lore_archive_page');
 
     this.activeModal = {
       speaker: doc.title,
@@ -1578,6 +1694,7 @@ export class GameEngine {
         const recipes = getRecipesForVillage(npc.villageId);
         const craftable = recipes.find((r) => canPrintRecipe(this.playerState, r));
         if (craftable && tryPrintRecipe(this.playerState, craftable)) {
+          this.sfx.play('matter_printer_craft');
           this.spawnFloatingText(this.player.x, this.player.y, this.player.z, 'PRINTED!', '#38bdf8');
           openOrStream(
             'Matter Printer — Fabricated!',
@@ -1601,12 +1718,14 @@ export class GameEngine {
 
       case 'relay_console': {
         if (this.playerState.keyTools.includes('aperture_grade_housing')) {
+          this.sfx.play('lattice_relay_ping');
           openOrStream(
             'Dead Drop — Primary Lattice Relay',
             'Aperture-Grade Housing locked. Micro-aperture stabilized through live spallation snow and flux slip.\nTerresla beacon transmitted — current galactic astrometry downloaded. Sealing colony stasis pods for sub-light burn.',
             '#fde047',
           );
         } else {
+          this.sfx.play('door_locked');
           openOrStream(
             'Dead Drop — Relay Offline',
             'Primary Lattice Dish requires an Aperture-Grade Housing before attempting pinhole sync.\nCollect High-Purity Quartis in Quartis Depths and print the housing at Karstwatch (The Last Fab).',
@@ -1648,10 +1767,12 @@ export class GameEngine {
   }
 
   private handleEnemyKilled(enemy: EnemyEntity): void {
+    this.sfx.play('enemy_kill');
     const xpResult = awardXp(this.playerState, enemy.xpReward);
     this.spawnFloatingText(enemy.x, enemy.y - 8, enemy.z, `+${enemy.xpReward} XP`, '#38bdf8');
 
     if (xpResult.leveledUp) {
+      this.sfx.play('level_up');
       this.spawnFloatingText(this.player.x, this.player.y - 14, this.player.z, `LEVEL ${xpResult.newLevel}!`, '#4ade80');
       this.pushToast(
         `Level Up! Reached LV ${xpResult.newLevel}`,
@@ -1663,6 +1784,7 @@ export class GameEngine {
 
     // Mini-boss defeat: unseal forward progress gate, award artifact & drop guaranteed weapon!
     if (enemy.isMiniBoss) {
+      this.sfx.play('lattice_relay_ping');
       const prog = ensureDungeonProgress(this.dungeonState, this.map.data.dungeonId);
       prog.miniBossDefeated = true;
       this.miniBossEngaged = false;
@@ -1698,6 +1820,7 @@ export class GameEngine {
     // Check if this enemy drops a canonical Dungeon Boss Prize / Artifact
     const bossPrize = BOSS_PRIZES[enemy.id];
     if (bossPrize && awardDungeonArtifact(this.dungeonState, bossPrize.dungeonId, bossPrize.artifact, true)) {
+      this.sfx.play('pickup_rare');
       this.spawnFloatingText(enemy.x, enemy.y - 18, enemy.z, 'ARTIFACT!', '#fde047');
       this.pushToast(
         `Boss Artifact Claimed: ${bossPrize.artifact}`,
@@ -1714,11 +1837,13 @@ export class GameEngine {
 
     switch (drop.kind) {
       case 'gold':
+        this.sfx.play('pickup_common');
         this.playerState.gold += drop.amount;
         this.spawnFloatingText(drop.x, drop.y, drop.z, `+${drop.amount} G`, '#facc15');
         break;
 
       case 'meteor':
+        this.sfx.play('pickup_rare');
         this.playerState.rareDrops.meteors += drop.amount;
         this.spawnFloatingText(drop.x, drop.y, drop.z, 'METEOR!', '#fb923c');
         this.pushToast(
@@ -1730,6 +1855,7 @@ export class GameEngine {
         break;
 
       case 'astralOrb':
+        this.sfx.play('pickup_rare');
         this.playerState.rareDrops.astralOrbs += drop.amount;
         this.spawnFloatingText(drop.x, drop.y, drop.z, 'ASTRAL ORB!', '#c084fc');
         this.pushToast(
@@ -1741,6 +1867,7 @@ export class GameEngine {
         break;
 
       case 'dungeonKey': {
+        this.sfx.play('pickup_rare');
         this.collectedKeyIds.add(drop.id);
         const homeDungeon = drop.dungeonId ?? this.map.data.dungeonId;
         const count = addDungeonKey(this.dungeonState, homeDungeon);
@@ -1755,6 +1882,7 @@ export class GameEngine {
       }
 
       case 'salvage': {
+        this.sfx.play('pickup_common');
         this.collectedSalvageIds.add(drop.id);
         const sid = drop.salvageId ?? drop.id;
         const total = addSalvage(this.playerState, sid, drop.amount);
@@ -1772,6 +1900,7 @@ export class GameEngine {
       case 'equipment': {
         const item = drop.equipmentItem;
         if (!item) break;
+        this.sfx.play('pickup_rare');
         addOwnedEquipment(this.playerState, item);
         const equipped = equipItem(this.playerState, item);
         this.spawnFloatingText(drop.x, drop.y, drop.z, item.name, '#38bdf8');
@@ -1899,6 +2028,7 @@ export class GameEngine {
   private openChest(chest: ChestEntity): void {
     chest.opened = true;
     this.openedChestIds.add(chest.id);
+    this.sfx.play('chest_open');
     const reward = chest.reward;
 
     if (reward.kind === 'equipment') {
@@ -1943,6 +2073,8 @@ export class GameEngine {
   }
 
   private respawnPlayer(): void {
+    this.sfx.setFootstepLoop(null);
+    this.sfx.play('player_defeat');
     this.playerState.stats.hp = this.playerState.stats.maxHp;
     this.loadMap('village_charterdown', {
       tileX: 16,
