@@ -443,7 +443,14 @@ export class Renderer {
       this.renderTileLayer(ctx, state, palette, z, minTx, maxTx, minTy, maxTy);
 
       if (z === 0) {
+        this.renderTreeTrunkLayer(ctx, state, minTx, maxTx, minTy, maxTy);
         this.renderBridgeCastShadows(ctx, state, minTx, maxTx, minTy, maxTy);
+      }
+
+      // Render unified 96x64 overhanging tree canopies on z = 1 (split from 96x96 trees)
+      // so branches connect pixel-for-pixel to their z = 0 trunks while players walk underneath!
+      if (z === 1) {
+        this.renderTreeCanopyLayer(ctx, state, minTx, maxTx, minTy, maxTy);
       }
 
       // Render Five Failure Mode hazards on this elevation layer (below entities so players stand on them)
@@ -513,6 +520,101 @@ export class Renderer {
           state.playerState.keyTools,
           timeSec,
         );
+      }
+    }
+  }
+
+  private renderTreeTrunkLayer(
+    ctx: CanvasRenderingContext2D,
+    state: RenderWorldState,
+    minTx: number,
+    maxTx: number,
+    minTy: number,
+    maxTy: number,
+  ): void {
+    const z0 = state.map.data.layers[0];
+    const w = state.map.data.width;
+    const h = state.map.data.height;
+    const treeKeys = ['tree_olive', 'tree_russet', 'tree_bronze'] as const;
+
+    const scanMinX = Math.max(0, minTx - 2);
+    const scanMaxX = Math.min(w - 1, maxTx + 2);
+    const scanMinY = Math.max(0, minTy);
+    const scanMaxY = Math.min(h - 1, maxTy + 1);
+
+    for (let ty = scanMinY; ty <= scanMaxY; ty++) {
+      for (let tx = scanMinX; tx <= scanMaxX; tx++) {
+        const cell = z0[ty][tx];
+        if (cell.kind !== 'tree_trunk') continue;
+
+        const px = tx * TILE_SIZE;
+        const py = ty * TILE_SIZE;
+        const treeImg = getPropSprite(treeKeys[(cell.variant ?? 0) % treeKeys.length]);
+        if (treeImg) {
+          ctx.fillStyle = 'rgba(10, 8, 5, 0.30)';
+          ctx.beginPath();
+          ctx.ellipse(px + 16, py + 27, 22, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // Lower 96x32 trunk & flared roots slice (drawn after ground pass so adjacent tiles never clip roots)
+          ctx.drawImage(treeImg, 0, 64, 96, 32, px - TILE_SIZE, py, 96, 32);
+        } else {
+          ctx.fillStyle = 'rgba(10, 8, 5, 0.36)';
+          ctx.beginPath();
+          ctx.ellipse(px + 16, py + 25, 13, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#4a3220';
+          ctx.fillRect(px + 10, py + 4, 12, 22);
+          ctx.fillStyle = '#63432b';
+          ctx.fillRect(px + 11, py + 4, 5, 20);
+        }
+      }
+    }
+  }
+
+  private renderTreeCanopyLayer(
+    ctx: CanvasRenderingContext2D,
+    state: RenderWorldState,
+    minTx: number,
+    maxTx: number,
+    minTy: number,
+    maxTy: number,
+  ): void {
+    const z0 = state.map.data.layers[0];
+    const w = state.map.data.width;
+    const h = state.map.data.height;
+    const treeKeys = ['tree_olive', 'tree_russet', 'tree_bronze'] as const;
+
+    // Expand scan bounds so trees whose trunks sit just below or beside the viewport still draw their canopies
+    const scanMinX = Math.max(0, minTx - 2);
+    const scanMaxX = Math.min(w - 1, maxTx + 2);
+    const scanMinY = Math.max(0, minTy);
+    const scanMaxY = Math.min(h - 1, maxTy + 3);
+
+    const player = state.player;
+    const playerOnGround = player.z === 0;
+
+    for (let ty = scanMinY; ty <= scanMaxY; ty++) {
+      for (let tx = scanMinX; tx <= scanMaxX; tx++) {
+        const cell = z0[ty][tx];
+        if (cell.kind !== 'tree_trunk') continue;
+
+        const treeImg = getPropSprite(treeKeys[(cell.variant ?? 0) % treeKeys.length]);
+        if (!treeImg) continue;
+
+        const canopyLeft = tx * TILE_SIZE - TILE_SIZE;
+        const canopyTop = ty * TILE_SIZE - TILE_SIZE * 2;
+        const underCanopy =
+          playerOnGround &&
+          player.x >= canopyLeft + 4 &&
+          player.x <= canopyLeft + TILE_SIZE * 3 - 4 &&
+          player.y >= canopyTop + 6 &&
+          player.y <= ty * TILE_SIZE + 2;
+
+        ctx.save();
+        ctx.globalAlpha = underCanopy ? 0.56 : 1.0;
+        // Upper 96x64 slice of the unified 96x96 tree sprite (joins trunk at y = ty * 32)
+        ctx.drawImage(treeImg, 0, 0, 96, 64, canopyLeft, canopyTop, 96, 64);
+        ctx.restore();
       }
     }
   }
@@ -613,8 +715,10 @@ export class Renderer {
             ctx.fillRect(px + 2, py + 18, 12, 12);
           }
         } else if (variant === 1) {
+          const isOutdoorOrVillage = theme.startsWith('terresla_');
+          const isInterior = theme === 'interior';
           const padImg = getTerrainTile(
-            theme.startsWith('terresla_') ? 'village_cobble' : 'relay_deck',
+            isOutdoorOrVillage ? 'village_cobble' : isInterior ? 'interior_deck' : 'relay_deck',
           );
           if (padImg) {
             ctx.drawImage(padImg, px, py, TILE_SIZE, TILE_SIZE);
@@ -622,11 +726,15 @@ export class Renderer {
             ctx.fillStyle = palette.pad;
             ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
           }
-          ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
-          ctx.fillRect(px + 4, py + 4, TILE_SIZE - 8, TILE_SIZE - 8);
-          ctx.strokeStyle = 'rgba(125, 211, 252, 0.38)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(px + 5.5, py + 5.5, TILE_SIZE - 11, TILE_SIZE - 11);
+          if (isInterior) {
+            // Subtle warm woven mat tint inside houses
+            ctx.fillStyle = 'rgba(120, 62, 42, 0.24)';
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+          } else if (!isOutdoorOrVillage) {
+            // Very subtle industrial floor pad tint in underworlds only (no harsh blue grid box)
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.06)';
+            ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+          }
         } else {
           const vaultImg = getTerrainTile('aquatis_metal');
           if (vaultImg) {
@@ -834,34 +942,15 @@ export class Renderer {
       }
 
       case 'tree_trunk': {
-        // Solid Terresla tree trunk on z = 0 (with dappled ground shadow beneath overhanging z = 1 canopy)
+        // Base ground tile only here; the 96x32 trunk & flared roots render in renderTreeTrunkLayer()
         drawBaseGround();
-        ctx.fillStyle = 'rgba(10, 8, 5, 0.36)';
-        ctx.beginPath();
-        ctx.ellipse(px + 16, py + 25, 13, 6, 0, 0, Math.PI * 2);
-        ctx.fill();
-        const trunkImg = getPropSprite('tree_trunk');
-        if (trunkImg) {
-          ctx.drawImage(trunkImg, px, py - 2, 32, 32);
-          break;
-        }
-        ctx.fillStyle = '#4a3220';
-        ctx.fillRect(px + 10, py + 4, 12, 22);
-        ctx.fillStyle = '#63432b';
-        ctx.fillRect(px + 11, py + 4, 5, 20);
         break;
       }
 
       case 'canopy': {
-        // Walk-under overhanging tree canopy on z = 1 (olive, russet, bronze — INV-ENV-01)
-        // Slight alpha lets players see themselves gliding under partial cover!
-        const canopyKeys = ['canopy_olive', 'canopy_russet', 'canopy_bronze'] as const;
-        const canopyImg = getPropSprite(canopyKeys[(cell.variant ?? 0) % canopyKeys.length]);
-        if (canopyImg) {
-          ctx.save();
-          ctx.globalAlpha = 0.88;
-          ctx.drawImage(canopyImg, px - 3, py - 3, 38, 38);
-          ctx.restore();
+        // Unified 96x64 canopies are rendered once per tree in renderTreeCanopyLayer() when pixel art is loaded.
+        // Keep vector fallback only when tree sprites are not yet loaded (e.g., headless mode).
+        if (getPropSprite('tree_olive')) {
           break;
         }
         const canopyColors: Array<[string, string, string]> = [
