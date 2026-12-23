@@ -1943,24 +1943,23 @@ export class GameEngine {
   }
 
   private respawnPlayer(): void {
-    const sp = this.map.data.playerSpawn;
-    const pos = this.map.tileCenter(sp.tileX, sp.tileY);
-    this.player.x = pos.x;
-    this.player.y = pos.y;
-    this.player.z = sp.z;
-    this.player.facing = sp.facing;
-    this.player.hop = createIdleHop();
+    this.playerState.stats.hp = this.playerState.stats.maxHp;
+    this.loadMap('village_charterdown', {
+      tileX: 16,
+      tileY: 14,
+      z: 0,
+      facing: 'down',
+    });
     this.player.iFramesMs = 1200;
     this.player.hitStunMs = 0;
     this.player.spinChargeMs = 0;
     this.player.spinCooldownMs = 0;
-    this.playerState.stats.hp = this.playerState.stats.maxHp;
 
     this.pushToast(
-      'Defeated — Respawned',
-      `Restored at ${this.map.data.name} entrance with full HP`,
+      'Defeated — Returned to Town',
+      'Respawned in the center of Charterdown Square with full HP',
       '#f87171',
-      3000,
+      3400,
     );
   }
 

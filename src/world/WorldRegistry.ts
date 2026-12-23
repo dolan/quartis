@@ -26,7 +26,7 @@ export interface WorldMapEntry {
   create: () => MapDefinition;
 }
 
-export const DEFAULT_START_MAP_ID = 'ow_D2';
+export const DEFAULT_START_MAP_ID = 'int_player_quarters';
 
 const interiorDefs = createAllInteriorMaps();
 
