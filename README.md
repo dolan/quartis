@@ -42,11 +42,11 @@ Terresla's crust was stripped clean of Imperial-grade ballast epochs before huma
 | **Charged Spin Cleave** (360° Melee) | Hold `J` or `Space`, then release | Hold `A`, then release | Hold **right half** of screen, then release |
 | **Secondary Item** (Boomerang) | `K` or `Shift` | `B` (Right Face) | Tap & slide thumb right (`≥ 20px`) on **right half** |
 | **Interact / Read / Shop / Breaker** | `E` | `X` (Left Face) | Auto-triggers on approach (or tap modal) |
-| **Quick-Eat Carried Food Ration** | `H` | — | Top-right green `EAT (N)` pill (or Inventory `EAT`) |
-| **Status, Inventory & Save/Load** | `I` or `Tab` | — | Top-right `INV` pill |
-| **Permanent Lore Archive** | `L` | — | `ARCHIVE [L]` tab inside Pause Screen |
-| **World / Dungeon Map** | `M` | — | Top-right `MAP` pill |
-| **Close Modal / Resume** | `Escape` | — | `✕ RESUME` button |
+| **Quick-Eat Carried Food Ration** | `H` | `Y` (Top Face) | Top-right green `EAT (N)` pill (or Inventory `EAT`) |
+| **Status, Inventory & Save/Load** | `I` or `Tab` | `Start` (`LB`/`RB` tabs) | Top-right `INV` pill |
+| **Permanent Lore Archive** | `L` | `LB` / `RB` in Pause | `ARCHIVE [L]` tab inside Pause Screen |
+| **World / Dungeon Map** | `M` | `Back` / `View` | Top-right `MAP` pill |
+| **Close Modal / Resume** | `Escape` | `B` (Right Face) | `✕ RESUME` button |
 
 ---
 

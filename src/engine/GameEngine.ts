@@ -173,6 +173,8 @@ export class GameEngine {
   private spallationBlindAlpha = 0;
   private onMapChangeCallback: ((mapId: string) => void) | null = null;
   private onOpenShopCallback: ((payload: ShopOpenPayload) => void) | null = null;
+  private onGamepadUiInputCallback: ((input: InputState) => void) | null = null;
+  private onGamepadStatusCallback: ((name: string | null) => void) | null = null;
 
   private rafId: number | null = null;
   private lastFrameTimeMs = 0;
@@ -200,6 +202,14 @@ export class GameEngine {
     this.ctx = ctx;
     preloadSpriteAssets();
     this.input = new InputManager(canvas, INPUT_CONFIG);
+    this.input.onGamepadStatus((name) => {
+      if (name) {
+        this.pushToast('Controller Connected', name, '#38bdf8', 3200);
+      } else {
+        this.pushToast('Controller Disconnected', 'Switched to keyboard / touch controls', '#94a3b8', 2400);
+      }
+      this.onGamepadStatusCallback?.(name);
+    });
     this.onResizeBound = this.handleResize.bind(this);
     this.onModalKeyDownBound = this.handleModalKeyDown.bind(this);
     this.onModalPointerDownBound = this.handleModalPointerDown.bind(this);
@@ -217,6 +227,30 @@ export class GameEngine {
 
   onOpenShop(cb: (payload: ShopOpenPayload) => void): void {
     this.onOpenShopCallback = cb;
+  }
+
+  onGamepadUiInput(cb: (input: InputState) => void): void {
+    this.onGamepadUiInputCallback = cb;
+  }
+
+  onGamepadStatus(cb: (name: string | null) => void): void {
+    this.onGamepadStatusCallback = cb;
+  }
+
+  getConnectedGamepadName(): string | null {
+    return this.input.getConnectedGamepadName();
+  }
+
+  isWebUsbAvailable(): boolean {
+    return this.input.isWebUsbAvailable();
+  }
+
+  async connectXbox360Usb(): Promise<{ ok: true; name: string } | { ok: false; error: string }> {
+    const res = await this.input.connectXbox360Usb();
+    if (!res.ok) {
+      this.pushToast('Xbox 360 USB', res.error, '#f87171', 3400);
+    }
+    return res;
   }
 
   setShopScreenOpen(open: boolean): void {
@@ -815,8 +849,24 @@ export class GameEngine {
     const dtMs = dt * 1000;
     this.uiElapsedSec += dt;
 
-    // Poll input every tick so modal dismisses consume edge-triggered presses cleanly
+    // Poll input every tick so modal dismisses & gamepad UI navigation work cleanly
     const inputState = this.input.poll(dtMs);
+
+    // Forward discrete gamepad UI/menu events to Title Screen / Pause Screen / Shop Modal
+    if (
+      inputState.navUp ||
+      inputState.navDown ||
+      inputState.navLeft ||
+      inputState.navRight ||
+      inputState.startPressed ||
+      inputState.backPressed ||
+      inputState.lbPressed ||
+      inputState.rbPressed ||
+      ((this.titleScreenOpen || this.pauseScreenOpen || this.shopScreenOpen) &&
+        (inputState.attackPressed || inputState.itemPressed))
+    ) {
+      this.onGamepadUiInputCallback?.(inputState);
+    }
 
     // TITLE SCREEN / ZELDA PAUSE SCREEN / SHOP MODAL: freeze entire world simulation cleanly
     if (this.titleScreenOpen || this.pauseScreenOpen || this.shopScreenOpen) {
@@ -831,9 +881,16 @@ export class GameEngine {
         const action =
           this.modalActionRequested !== 'none'
             ? this.modalActionRequested
-            : inputState.interactPressed || inputState.attackPressed || inputState.itemPressed
-              ? 'next'
-              : 'none';
+            : inputState.lbPressed || inputState.navLeft
+              ? 'prev'
+              : inputState.itemPressed
+                ? 'close'
+                : inputState.rbPressed ||
+                    inputState.navRight ||
+                    inputState.interactPressed ||
+                    inputState.attackPressed
+                  ? 'next'
+                  : 'none';
 
         if (action === 'close') {
           this.activeModal = null;
@@ -1118,6 +1175,9 @@ export class GameEngine {
     if (input.itemPressed) {
       p.spinChargeMs = 0;
       launchBoomerang(p, this.playerState, this.projectiles);
+    }
+    if (input.eatPressed) {
+      this.quickEatBestFood();
     }
 
     const nearbyDoor = this.map.findNearbyLockedDoor(

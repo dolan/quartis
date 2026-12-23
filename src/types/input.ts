@@ -5,6 +5,16 @@ export interface InputState {
   attackHeld: boolean;
   itemPressed: boolean;
   interactPressed: boolean;
+  eatPressed: boolean;
+  startPressed: boolean;
+  backPressed: boolean;
+  lbPressed: boolean;
+  rbPressed: boolean;
+  navUp: boolean;
+  navDown: boolean;
+  navLeft: boolean;
+  navRight: boolean;
+  gamepadName: string | null;
 }
 
 export interface DpadDebugInfo {

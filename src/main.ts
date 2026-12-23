@@ -17,9 +17,123 @@ const pauseScreen = new PauseScreen(engine);
 const shopModal = new ShopModal(engine);
 const titleScreen = new TitleScreen(engine);
 titleScreen.show('main');
+engine.onGamepadStatus(() => {
+  syncToolbar();
+  if (titleScreen.isOpen()) {
+    titleScreen.refreshControllerBadge();
+  }
+});
 engine.onOpenShop((payload) => {
   pauseScreen.close();
   shopModal.open(payload);
+});
+
+function getFocusableControls(container: HTMLElement | null): HTMLElement[] {
+  if (!container) return [];
+  return Array.from(
+    container.querySelectorAll<HTMLElement>('button:not([disabled]), input[type="range"]:not([disabled])'),
+  ).filter((el) => el.offsetParent !== null);
+}
+
+function moveFocusInContainer(container: HTMLElement | null, delta: number): void {
+  const items = getFocusableControls(container);
+  if (items.length === 0) return;
+  const active = document.activeElement as HTMLElement | null;
+  const curIdx = active ? items.indexOf(active) : -1;
+  const nextIdx =
+    curIdx === -1
+      ? delta > 0
+        ? 0
+        : items.length - 1
+      : (curIdx + delta + items.length) % items.length;
+  items[nextIdx].focus();
+}
+
+engine.onGamepadUiInput((input) => {
+  if (titleScreen.isOpen()) {
+    const root = document.getElementById('title-screen');
+    if (input.navDown) {
+      moveFocusInContainer(root, 1);
+    } else if (input.navUp) {
+      moveFocusInContainer(root, -1);
+    } else if (input.navLeft || input.navRight) {
+      const active = document.activeElement;
+      if (active instanceof HTMLInputElement && active.type === 'range') {
+        const step = Number(active.step) || 5;
+        const nextVal = Math.max(
+          Number(active.min) || 0,
+          Math.min(Number(active.max) || 100, Number(active.value) + (input.navRight ? step : -step)),
+        );
+        active.value = String(nextVal);
+        active.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    } else if (input.attackPressed || input.startPressed) {
+      const active = document.activeElement;
+      if (active instanceof HTMLButtonElement && root?.contains(active) && !active.disabled) {
+        active.click();
+      } else {
+        const primary =
+          root?.querySelector<HTMLButtonElement>('.title-btn.primary') ??
+          getFocusableControls(root).find((el): el is HTMLButtonElement => el instanceof HTMLButtonElement);
+        primary?.click();
+      }
+    } else if (input.itemPressed) {
+      root?.querySelector<HTMLButtonElement>('#title-btn-back')?.click();
+    }
+    return;
+  }
+
+  if (shopModal.isOpen()) {
+    const root = document.getElementById('shop-screen');
+    if (input.navDown) {
+      moveFocusInContainer(root, 1);
+    } else if (input.navUp) {
+      moveFocusInContainer(root, -1);
+    } else if (input.attackPressed) {
+      const active = document.activeElement;
+      if (active instanceof HTMLButtonElement && root?.contains(active) && !active.disabled) {
+        active.click();
+      } else {
+        getFocusableControls(root).find((el): el is HTMLButtonElement => el instanceof HTMLButtonElement)?.click();
+      }
+    } else if (input.itemPressed || input.startPressed) {
+      shopModal.close();
+    }
+    return;
+  }
+
+  if (pauseScreen.isOpen()) {
+    const root = document.getElementById('pause-screen');
+    if (input.lbPressed || input.rbPressed) {
+      const order: Array<'inventory' | 'archive' | 'map'> = ['inventory', 'archive', 'map'];
+      const curTabEl = root?.querySelector<HTMLButtonElement>('.pause-tabs button[data-active="true"]');
+      const curIdx =
+        curTabEl?.id === 'pause-tab-archive' ? 1 : curTabEl?.id === 'pause-tab-map' ? 2 : 0;
+      const nextIdx = (curIdx + (input.rbPressed ? 1 : -1) + order.length) % order.length;
+      pauseScreen.setTab(order[nextIdx]);
+    } else if (input.navDown) {
+      moveFocusInContainer(root, 1);
+    } else if (input.navUp) {
+      moveFocusInContainer(root, -1);
+    } else if (input.attackPressed) {
+      const active = document.activeElement;
+      if (active instanceof HTMLButtonElement && root?.contains(active) && !active.disabled) {
+        active.click();
+      }
+    } else if (input.itemPressed || input.startPressed || input.backPressed) {
+      pauseScreen.close();
+    }
+    return;
+  }
+
+  // Live gameplay shortcuts: Start = Inventory, Back = Map
+  if (input.startPressed) {
+    setDrawerOpen(false);
+    pauseScreen.toggle('inventory');
+  } else if (input.backPressed) {
+    setDrawerOpen(false);
+    pauseScreen.toggle('map');
+  }
 });
 
 // Wire top-right controls + collapsible mobile ⚙ drawer
@@ -31,6 +145,7 @@ const btnDrawerToggle = document.getElementById('btn-drawer-toggle') as HTMLButt
 const drawerStats = document.getElementById('drawer-stats') as HTMLDivElement | null;
 const selectMap = document.getElementById('select-map') as HTMLSelectElement | null;
 const btnTitleMenu = document.getElementById('btn-title-menu') as HTMLButtonElement | null;
+const btnXboxUsb = document.getElementById('btn-xbox-usb') as HTMLButtonElement | null;
 const btnMusic = document.getElementById('btn-music') as HTMLButtonElement | null;
 const btnAvatar = document.getElementById('btn-avatar') as HTMLButtonElement | null;
 const btnTouchDebug = document.getElementById('btn-touch-debug') as HTMLButtonElement | null;
@@ -94,6 +209,12 @@ function refreshDrawerStats(): void {
 function syncToolbar(): void {
   if (selectMap) {
     selectMap.value = engine.getCurrentMapId();
+  }
+  if (btnXboxUsb) {
+    btnXboxUsb.hidden = !engine.isWebUsbAvailable();
+    const connected = Boolean(engine.getConnectedGamepadName());
+    btnXboxUsb.textContent = connected ? 'Xbox USB: On' : 'Xbox USB';
+    btnXboxUsb.dataset.active = String(connected);
   }
   if (btnMusic) {
     const muted = engine.isMusicMuted();
@@ -171,6 +292,13 @@ btnTitleMenu?.addEventListener('click', (e) => {
   shopModal.close();
   titleScreen.show('main');
   btnTitleMenu.blur();
+});
+
+btnXboxUsb?.addEventListener('click', async (e) => {
+  e.stopPropagation();
+  await engine.connectXbox360Usb();
+  syncToolbar();
+  btnXboxUsb.blur();
 });
 
 btnMusic?.addEventListener('click', (e) => {

@@ -50,7 +50,9 @@
 ## 4. Input System (Keyboard, Gamepad & Invisible Touch)
 All input sources normalize in `src/input/InputManager.ts` into `InputState` (`moveX`, `moveY`, `attackPressed`, `attackHeld`, `itemPressed`, `interactPressed`).
 
-* **Hardware Inputs:** `WASD` / Arrows / Gamepad D-pad & Left Stick; Primary Attack (`J` / `Space` / Gamepad A; hold for Charged Spin Cleave with melee blades); Secondary Item (`K` / `Shift` / Gamepad B); Interact (`E` / Gamepad X); Inventory (`I` / `Tab`); Lore Archive (`L`); World/Dungeon Map (`M`); Close/Resume (`Escape`); Debug overlays (`F2`, `F3`).
+* **Hardware Inputs (`src/input/InputManager.ts`, `src/input/GamepadAdapter.ts`):**
+  * Keyboard: `WASD` / Arrows; Primary Attack (`J` / `Space`, hold for Charged Spin Cleave); Secondary Item (`K` / `Shift`); Interact (`E`); Quick-Eat (`H`); Inventory (`I` / `Tab`); Lore Archive (`L`); Map (`M`); Close/Resume (`Escape`); Debug overlays (`F2`, `F3`).
+  * **Xbox USB / PowerA GIP & XInput WebUSB + Gamepad API Support (`src/input/WebUsbXbox360.ts`, `src/input/GamepadAdapter.ts`):** Supports standard/raw browser Gamepad API AND a direct **Chrome WebUSB driver** for both **PowerA / Xbox One / Series GIP** controllers (`0x20d6` including Model `1505660-01`, `0x045e`, `0x0e6f`, `0x0f0d`: GIP `0x05 0x20` power-on + `0x20` 18-byte report parser) and legacy **Xbox 360 XInput** (`0x00 0x14` 20-byte report parser), with automatic silent reconnect on reload via the **Connect Xbox USB** button on the Title Screen or toolbar. Controls: Left Stick / D-Pad (Move & Menu Nav), `A` (Attack / Hold for Spin Cleave / Confirm), `B` (Boomerang / Cancel & Close), `X` (Interact / Talk / Shop), `Y` (Quick-Eat Ration), `Start` (Inventory / Resume), `Back` (Map), `LB` / `RB` (Switch Pause Tabs & Turn Readable Pages).
 * **Invisible Mobile Touch (`src/input/TouchController.ts`) & Native App-Shell Lock:**
   * Zero virtual controls on screen during normal play (`debugOverlay: false`).
   * Left half: Dynamic D-Pad with axial deadzone and anchor leashing (`dpadDeadzonePx: 12`, `dpadMaxRadiusPx: 48`).

@@ -54,6 +54,21 @@ export class TitleScreen {
     return this.open;
   }
 
+  refreshControllerBadge(): void {
+    const el = this.rootEl.querySelector('#title-controller-status');
+    const gpName = this.engine.getConnectedGamepadName();
+    if (el) {
+      el.textContent = gpName
+        ? `🎮 ${gpName} connected — D-Pad/Stick + A`
+        : 'Tap, press a key, or connect your Xbox / PowerA USB controller below';
+    }
+    const usbBtn = this.rootEl.querySelector<HTMLButtonElement>('#title-btn-usb-xbox');
+    if (usbBtn) {
+      usbBtn.textContent = gpName ? `🎮 ${gpName}` : '🎮 Connect Xbox USB';
+      usbBtn.dataset.connected = String(Boolean(gpName));
+    }
+  }
+
   show(initialView: TitleSubView = 'main'): void {
     this.open = true;
     this.subView = initialView;
@@ -238,7 +253,27 @@ export class TitleScreen {
           ${panelHtml}
         </main>
         <footer class="title-footer">
-          <span>Tap or press any key to unlock audio</span>
+          ${
+            this.engine.isWebUsbAvailable()
+              ? `<button
+                  type="button"
+                  class="title-usb-btn"
+                  id="title-btn-usb-xbox"
+                  data-connected="${Boolean(this.engine.getConnectedGamepadName())}"
+                >
+                  ${
+                    this.engine.getConnectedGamepadName()
+                      ? `🎮 ${this.engine.getConnectedGamepadName()}`
+                      : '🎮 Connect Xbox USB'
+                  }
+                </button>`
+              : ''
+          }
+          <span id="title-controller-status">${
+            this.engine.getConnectedGamepadName()
+              ? `🎮 ${this.engine.getConnectedGamepadName()} connected — D-Pad/Stick + A`
+              : 'Tap, press a key, or connect your Xbox / PowerA USB controller'
+          }</span>
         </footer>
       </div>
     `;
@@ -278,6 +313,16 @@ export class TitleScreen {
       this.subView = 'main';
       this.feedback = null;
       this.render();
+    });
+
+    this.rootEl.querySelector('#title-btn-usb-xbox')?.addEventListener('click', async () => {
+      const res = await this.engine.connectXbox360Usb();
+      if (!res.ok) {
+        const el = this.rootEl.querySelector('#title-controller-status');
+        if (el) el.textContent = res.error;
+      } else {
+        this.refreshControllerBadge();
+      }
     });
 
     this.rootEl.querySelectorAll<HTMLButtonElement>('[data-slot-action]').forEach((btn) => {

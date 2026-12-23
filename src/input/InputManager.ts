@@ -1,23 +1,20 @@
 import { INPUT_CONFIG, type InputConfig } from '../config/input.ts';
 import type { InputState, TouchDebugState } from '../types/input.ts';
+import { GamepadAdapter, selectActiveBrowserGamepad } from './GamepadAdapter.ts';
 import { TouchController } from './TouchController.ts';
-
-const GAMEPAD_STICK_DEADZONE = 0.25;
+import { isWebUsbSupported, WebUsbXbox360Driver } from './WebUsbXbox360.ts';
 
 export class InputManager {
   readonly config: InputConfig;
   private readonly touch: TouchController;
+  private readonly gamepad = new GamepadAdapter();
+  private readonly webUsbXbox: WebUsbXbox360Driver;
   private readonly targetEl: HTMLElement;
 
   private readonly keysDown = new Set<string>();
   private queuedAttack = false;
   private queuedItem = false;
   private queuedInteract = false;
-
-  // Previous gamepad button states for rising-edge detection
-  private prevGamepadA = false;
-  private prevGamepadB = false;
-  private prevGamepadX = false;
 
   private readonly onKeyDownBound: (e: KeyboardEvent) => void;
   private readonly onKeyUpBound: (e: KeyboardEvent) => void;
@@ -27,11 +24,20 @@ export class InputManager {
   private readonly onPointerUpBound: (e: PointerEvent) => void;
   private readonly onPointerCancelBound: (e: PointerEvent) => void;
   private readonly onPreventBrowserGestureBound: (e: Event) => void;
+  private readonly onGamepadConnectedBound: (e: GamepadEvent) => void;
+  private readonly onGamepadDisconnectedBound: () => void;
+  private onGamepadStatusCallback: ((connectedName: string | null) => void) | null = null;
+  private lastKnownGamepadName: string | null = null;
 
   constructor(targetEl: HTMLElement, config: InputConfig = INPUT_CONFIG) {
     this.targetEl = targetEl;
     this.config = config;
     this.touch = new TouchController(config);
+    this.webUsbXbox = new WebUsbXbox360Driver((connectedName) => {
+      this.lastKnownGamepadName = connectedName ?? selectActiveBrowserGamepad()?.id ?? null;
+      this.onGamepadStatusCallback?.(this.lastKnownGamepadName);
+    });
+    void this.webUsbXbox.tryAutoConnect();
 
     this.onKeyDownBound = this.handleKeyDown.bind(this);
     this.onKeyUpBound = this.handleKeyUp.bind(this);
@@ -45,10 +51,22 @@ export class InputManager {
         e.preventDefault();
       }
     };
+    this.onGamepadConnectedBound = (e: GamepadEvent) => {
+      const name = e.gamepad?.id || 'Xbox 360 Controller';
+      this.lastKnownGamepadName = name;
+      this.onGamepadStatusCallback?.(name);
+    };
+    this.onGamepadDisconnectedBound = () => {
+      const active = selectActiveBrowserGamepad();
+      this.lastKnownGamepadName = active ? active.id : null;
+      this.onGamepadStatusCallback?.(this.lastKnownGamepadName);
+    };
 
     window.addEventListener('keydown', this.onKeyDownBound);
     window.addEventListener('keyup', this.onKeyUpBound);
     window.addEventListener('blur', this.onBlurBound);
+    window.addEventListener('gamepadconnected', this.onGamepadConnectedBound);
+    window.addEventListener('gamepaddisconnected', this.onGamepadDisconnectedBound);
 
     targetEl.addEventListener('pointerdown', this.onPointerDownBound);
     // Non-passive touch/gesture/contextmenu guards on the game canvas prevent
@@ -68,6 +86,8 @@ export class InputManager {
     window.removeEventListener('keydown', this.onKeyDownBound);
     window.removeEventListener('keyup', this.onKeyUpBound);
     window.removeEventListener('blur', this.onBlurBound);
+    window.removeEventListener('gamepadconnected', this.onGamepadConnectedBound);
+    window.removeEventListener('gamepaddisconnected', this.onGamepadDisconnectedBound);
 
     this.targetEl.removeEventListener('pointerdown', this.onPointerDownBound);
     this.targetEl.removeEventListener('touchstart', this.onPreventBrowserGestureBound);
@@ -78,6 +98,7 @@ export class InputManager {
     window.removeEventListener('pointermove', this.onPointerMoveBound);
     window.removeEventListener('pointerup', this.onPointerUpBound);
     window.removeEventListener('pointercancel', this.onPointerCancelBound);
+    this.webUsbXbox.destroy();
   }
 
   /**
@@ -100,54 +121,12 @@ export class InputManager {
       kbY *= Math.SQRT1_2;
     }
 
-    // 2. Gamepad movement & buttons
-    let gpX = 0;
-    let gpY = 0;
-    let gpAttack = false;
-    let gpAttackHeld = false;
-    let gpItem = false;
-    let gpInteract = false;
-
-    const gp = this.getActiveGamepad();
-    if (gp) {
-      // D-pad (standard mapping: 12 up, 13 down, 14 left, 15 right)
-      if (gp.buttons[14]?.pressed) gpX -= 1;
-      if (gp.buttons[15]?.pressed) gpX += 1;
-      if (gp.buttons[12]?.pressed) gpY -= 1;
-      if (gp.buttons[13]?.pressed) gpY += 1;
-
-      // Left stick fallback
-      if (gpX === 0 && gpY === 0) {
-        const ax = gp.axes[0] ?? 0;
-        const ay = gp.axes[1] ?? 0;
-        if (Math.hypot(ax, ay) > GAMEPAD_STICK_DEADZONE) {
-          gpX = ax;
-          gpY = ay;
-        }
-      }
-
-      const len = Math.hypot(gpX, gpY);
-      if (len > 1) {
-        gpX /= len;
-        gpY /= len;
-      }
-
-      const btnA = Boolean(gp.buttons[0]?.pressed);
-      const btnB = Boolean(gp.buttons[1]?.pressed);
-      const btnX = Boolean(gp.buttons[2]?.pressed);
-
-      gpAttack = btnA && !this.prevGamepadA;
-      gpAttackHeld = btnA;
-      gpItem = btnB && !this.prevGamepadB;
-      gpInteract = btnX && !this.prevGamepadX;
-
-      this.prevGamepadA = btnA;
-      this.prevGamepadB = btnB;
-      this.prevGamepadX = btnX;
-    } else {
-      this.prevGamepadA = false;
-      this.prevGamepadB = false;
-      this.prevGamepadX = false;
+    // 2. Gamepad movement & buttons (WebUSB Xbox 360 direct driver OR browser Gamepad API)
+    const gp = this.webUsbXbox.getGamepad() ?? selectActiveBrowserGamepad();
+    const gpOut = this.gamepad.pollGamepad(gp, dtMs);
+    if (gpOut.controllerName !== this.lastKnownGamepadName) {
+      this.lastKnownGamepadName = gpOut.controllerName;
+      this.onGamepadStatusCallback?.(gpOut.controllerName);
     }
 
     // 3. Combine movement sources (touch takes priority if active, else keyboard, else gamepad)
@@ -159,17 +138,17 @@ export class InputManager {
     } else if (kbX !== 0 || kbY !== 0) {
       moveX = kbX;
       moveY = kbY;
-    } else if (gpX !== 0 || gpY !== 0) {
-      moveX = gpX;
-      moveY = gpY;
+    } else if (gpOut.moveX !== 0 || gpOut.moveY !== 0) {
+      moveX = gpOut.moveX;
+      moveY = gpOut.moveY;
     }
 
     // 4. Combine edge-triggered & sustained actions
     const kbAttackHeld = this.keysDown.has('KeyJ') || this.keysDown.has('Space');
-    const attackPressed = this.queuedAttack || touchOut.attackPressed || gpAttack;
-    const attackHeld = kbAttackHeld || touchOut.attackHeld || gpAttackHeld;
-    const itemPressed = this.queuedItem || touchOut.itemPressed || gpItem;
-    const interactPressed = this.queuedInteract || gpInteract;
+    const attackPressed = this.queuedAttack || touchOut.attackPressed || gpOut.attackPressed;
+    const attackHeld = kbAttackHeld || touchOut.attackHeld || gpOut.attackHeld;
+    const itemPressed = this.queuedItem || touchOut.itemPressed || gpOut.itemPressed;
+    const interactPressed = this.queuedInteract || gpOut.interactPressed;
 
     this.queuedAttack = false;
     this.queuedItem = false;
@@ -182,22 +161,42 @@ export class InputManager {
       attackHeld,
       itemPressed,
       interactPressed,
+      eatPressed: gpOut.eatPressed,
+      startPressed: gpOut.startPressed,
+      backPressed: gpOut.backPressed,
+      lbPressed: gpOut.lbPressed,
+      rbPressed: gpOut.rbPressed,
+      navUp: gpOut.navUp,
+      navDown: gpOut.navDown,
+      navLeft: gpOut.navLeft,
+      navRight: gpOut.navRight,
+      gamepadName: gpOut.controllerName,
     };
+  }
+
+  onGamepadStatus(cb: (connectedName: string | null) => void): void {
+    this.onGamepadStatusCallback = cb;
+  }
+
+  getConnectedGamepadName(): string | null {
+    return (
+      this.webUsbXbox.getGamepad()?.id ??
+      this.lastKnownGamepadName ??
+      selectActiveBrowserGamepad()?.id ??
+      null
+    );
+  }
+
+  isWebUsbAvailable(): boolean {
+    return isWebUsbSupported();
+  }
+
+  async connectXbox360Usb(): Promise<{ ok: true; name: string } | { ok: false; error: string }> {
+    return this.webUsbXbox.requestAndConnect();
   }
 
   getTouchDebugState(): TouchDebugState {
     return this.touch.getDebugState();
-  }
-
-  private getActiveGamepad(): Gamepad | null {
-    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
-      return null;
-    }
-    const pads = navigator.getGamepads();
-    for (const pad of pads) {
-      if (pad && pad.connected) return pad;
-    }
-    return null;
   }
 
   private handleKeyDown(e: KeyboardEvent): void {
