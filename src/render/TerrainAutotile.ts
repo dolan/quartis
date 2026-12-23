@@ -370,8 +370,117 @@ export function traceOrganicTilePath(
 }
 
 /**
+ * Traces ONLY the exposed outer edges and rounded outer corners of a tile (never internal
+ * edges shared with neighboring tiles of the same terrain) so stroking shorelines, basalt
+ * rims, foam, or road borders produces one seamless contiguous boundary with zero internal grid lines.
+ */
+export function traceExposedBoundary(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  tx: number,
+  ty: number,
+  mask: NeighborMask,
+  cornerRadius = 8,
+  notchDepth = 3,
+): void {
+  const s = TILE_SIZE;
+  const h = tileHash(tx, ty, 97);
+
+  const roundNW = !mask.n && !mask.w;
+  const roundNE = !mask.n && !mask.e;
+  const roundSE = !mask.s && !mask.e;
+  const roundSW = !mask.s && !mask.w;
+
+  const rNW = roundNW ? cornerRadius + (h & 1) : 0;
+  const rNE = roundNE ? cornerRadius + ((h >>> 1) & 1) : 0;
+  const rSE = roundSE ? cornerRadius + ((h >>> 2) & 1) : 0;
+  const rSW = roundSW ? cornerRadius + ((h >>> 3) & 1) : 0;
+
+  const n1 = !mask.n ? 1 + ((h >>> 4) % notchDepth) : 0;
+  const n2 = !mask.n ? 1 + ((h >>> 6) % notchDepth) : 0;
+  const e1 = !mask.e ? 1 + ((h >>> 8) % notchDepth) : 0;
+  const e2 = !mask.e ? 1 + ((h >>> 10) % notchDepth) : 0;
+  const s1 = !mask.s ? 1 + ((h >>> 12) % notchDepth) : 0;
+  const s2 = !mask.s ? 1 + ((h >>> 14) % notchDepth) : 0;
+  const w1 = !mask.w ? 1 + ((h >>> 16) % notchDepth) : 0;
+  const w2 = !mask.w ? 1 + ((h >>> 18) % notchDepth) : 0;
+
+  const topBase = 2;
+  const rightBase = s - 2;
+  const bottomBase = s - 2;
+  const leftBase = 2;
+
+  ctx.beginPath();
+
+  // Exposed North edge
+  if (!mask.n) {
+    ctx.moveTo(px + (roundNW ? rNW : 0), py + topBase);
+    ctx.lineTo(px + 11, py + topBase + n1);
+    ctx.lineTo(px + 16, py + topBase);
+    ctx.lineTo(px + 21, py + topBase + n2);
+    ctx.lineTo(px + (roundNE ? s - rNE : s), py + topBase);
+  }
+
+  // Exposed NE outer corner
+  if (roundNE) {
+    ctx.moveTo(px + s - rNE, py + topBase);
+    ctx.lineTo(px + s - Math.round(rNE * 0.5), py + Math.round(rNE * 0.45));
+    ctx.lineTo(px + rightBase, py + rNE);
+  }
+
+  // Exposed East edge
+  if (!mask.e) {
+    ctx.moveTo(px + rightBase, py + (roundNE ? rNE : 0));
+    ctx.lineTo(px + rightBase - e1, py + 11);
+    ctx.lineTo(px + rightBase, py + 17);
+    ctx.lineTo(px + rightBase - e2, py + 22);
+    ctx.lineTo(px + rightBase, py + (roundSE ? s - rSE : s));
+  }
+
+  // Exposed SE outer corner
+  if (roundSE) {
+    ctx.moveTo(px + rightBase, py + s - rSE);
+    ctx.lineTo(px + s - Math.round(rSE * 0.45), py + s - Math.round(rSE * 0.5));
+    ctx.lineTo(px + s - rSE, py + bottomBase);
+  }
+
+  // Exposed South edge
+  if (!mask.s) {
+    ctx.moveTo(px + (roundSE ? s - rSE : s), py + bottomBase);
+    ctx.lineTo(px + 21, py + bottomBase - s1);
+    ctx.lineTo(px + 15, py + bottomBase);
+    ctx.lineTo(px + 10, py + bottomBase - s2);
+    ctx.lineTo(px + (roundSW ? rSW : 0), py + bottomBase);
+  }
+
+  // Exposed SW outer corner
+  if (roundSW) {
+    ctx.moveTo(px + rSW, py + bottomBase);
+    ctx.lineTo(px + Math.round(rSW * 0.5), py + s - Math.round(rSW * 0.45));
+    ctx.lineTo(px + leftBase, py + s - rSW);
+  }
+
+  // Exposed West edge
+  if (!mask.w) {
+    ctx.moveTo(px + leftBase, py + (roundSW ? s - rSW : s));
+    ctx.lineTo(px + leftBase + w1, py + 21);
+    ctx.lineTo(px + leftBase, py + 15);
+    ctx.lineTo(px + leftBase + w2, py + 10);
+    ctx.lineTo(px + leftBase, py + (roundNW ? rNW : 0));
+  }
+
+  // Exposed NW outer corner
+  if (roundNW) {
+    ctx.moveTo(px + leftBase, py + rNW);
+    ctx.lineTo(px + Math.round(rNW * 0.45), py + Math.round(rNW * 0.5));
+    ctx.lineTo(px + rNW, py + topBase);
+  }
+}
+
+/**
  * Renders organic water tiles with notched shorelines, rounded outer/inner corners,
- * shoreline foam, and varied pixel-art wave crests.
+ * shoreline foam, and varied pixel-art wave crests — completely seamless across contiguous tiles.
  */
 export function drawWaterTile(
   ctx: CanvasRenderingContext2D,
@@ -385,54 +494,54 @@ export function drawWaterTile(
   drawBaseGround: () => void,
 ): void {
   const mask = getNeighborMask(map, tx, ty, z, (c) => c.kind === 'water');
-  const waterImg = getTerrainTile('water_deep');
+  const hasExposedEdge = !mask.n || !mask.s || !mask.e || !mask.w;
 
   if (!mask.allSame) {
     drawBaseGround();
   }
 
-  // Wet-bank shadow rim on the land edge outside the water shape
-  if (!mask.n || !mask.s || !mask.e || !mask.w) {
+  // Wet-bank shadow rim ONLY along exposed shoreline edges (never internal water seams)
+  if (hasExposedEdge) {
     ctx.save();
-    traceOrganicTilePath(ctx, px, py, tx, ty, mask, 8, 3);
+    traceExposedBoundary(ctx, px, py, tx, ty, mask, 8, 3);
     ctx.strokeStyle = 'rgba(10, 24, 34, 0.48)';
     ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
     ctx.stroke();
     ctx.restore();
   }
 
   // Clipped organic water fill
   ctx.save();
-  if (!mask.allSame) {
+  if (hasExposedEdge) {
     traceOrganicTilePath(ctx, px, py, tx, ty, mask, 8, 3);
     ctx.clip();
   }
 
-  if (waterImg) {
-    drawVariedTileImage(ctx, waterImg, px, py, tx, ty, { allowFlip: true, allowRotate: true });
-  } else {
-    ctx.fillStyle = '#0c3549';
-    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-  }
+  // Unified seamless deep teal water base (avoids hard tile-edge seams inside lakes)
+  ctx.fillStyle = '#0a3a4a';
+  ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
 
-  // Subtle depth tint variation across water tiles so large lakes aren't flat
+  // Soft organic underwater depth current patches (elliptical, never square tile edges)
   const h = tileHash(tx, ty, 131);
-  if ((h & 3) === 0) {
-    ctx.fillStyle = 'rgba(8, 28, 42, 0.16)';
-    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-  } else if ((h & 3) === 1) {
-    ctx.fillStyle = 'rgba(20, 108, 134, 0.14)';
-    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+  if ((h % 100) < 42) {
+    const cx = px + 10 + (h % 12);
+    const cy = py + 10 + ((h >>> 6) % 12);
+    ctx.fillStyle = (h & 1) === 0 ? 'rgba(6, 30, 42, 0.28)' : 'rgba(20, 108, 134, 0.18)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 10, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  // Shallow turquoise shelf & broken foam along exposed shorelines
-  if (!mask.n || !mask.s || !mask.e || !mask.w) {
-    traceOrganicTilePath(ctx, px, py, tx, ty, mask, 8, 3);
+  // Shallow turquoise shelf & broken foam ONLY along exposed shoreline edges
+  if (hasExposedEdge) {
+    traceExposedBoundary(ctx, px, py, tx, ty, mask, 8, 3);
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.34)';
     ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(224, 242, 254, 0.62)';
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.65)';
     ctx.lineWidth = 1.5;
     ctx.setLineDash([4, 3]);
     ctx.stroke();
@@ -494,7 +603,7 @@ function drawWaterInnerCorner(
 
 /**
  * Renders organic lava pools with jagged cooled basalt rims, glowing ember lips,
- * and varied rising magma bubbles.
+ * and varied rising magma bubbles — completely seamless across contiguous lava tiles.
  */
 export function drawLavaTile(
   ctx: CanvasRenderingContext2D,
@@ -508,45 +617,48 @@ export function drawLavaTile(
   drawBaseGround: () => void,
 ): void {
   const mask = getNeighborMask(map, tx, ty, z, (c) => c.kind === 'lava');
+  const hasExposedEdge = !mask.n || !mask.s || !mask.e || !mask.w;
   const lavaImg = getTerrainTile('lava_molten');
 
   if (!mask.allSame) {
     drawBaseGround();
   }
 
-  // Cooled dark basalt lip bordering the lava pool
-  if (!mask.n || !mask.s || !mask.e || !mask.w) {
+  // Cooled dark basalt lip ONLY along exposed pool edges (never internal lava seams)
+  if (hasExposedEdge) {
     ctx.save();
-    traceOrganicTilePath(ctx, px, py, tx, ty, mask, 7, 4);
+    traceExposedBoundary(ctx, px, py, tx, ty, mask, 7, 4);
     ctx.strokeStyle = '#261410';
     ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
     ctx.stroke();
     ctx.restore();
   }
 
   ctx.save();
-  if (!mask.allSame) {
+  if (hasExposedEdge) {
     traceOrganicTilePath(ctx, px, py, tx, ty, mask, 7, 4);
     ctx.clip();
   }
 
-  const pulse = 0.76 + Math.sin(timeSec * 3.1 + tx * 0.9 + ty * 0.7) * 0.18;
+  const poolPulse = 0.78 + Math.sin(timeSec * 2.4) * 0.12;
   if (lavaImg) {
     drawVariedTileImage(ctx, lavaImg, px, py, tx, ty, { allowFlip: true, allowRotate: true });
-    ctx.fillStyle = `rgba(253, 224, 71, ${(pulse - 0.56) * 0.34})`;
+    ctx.fillStyle = `rgba(253, 224, 71, ${(poolPulse - 0.62) * 0.28})`;
     ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
   } else {
     ctx.fillStyle = '#9a3412';
     ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-    ctx.fillStyle = `rgba(249, 115, 22, ${pulse})`;
-    ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+    ctx.fillStyle = `rgba(249, 115, 22, ${poolPulse})`;
+    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
   }
 
-  // Glowing inner ember rim along exposed basalt edge
-  if (!mask.n || !mask.s || !mask.e || !mask.w) {
-    traceOrganicTilePath(ctx, px, py, tx, ty, mask, 7, 4);
+  // Glowing inner ember rim ONLY along exposed basalt edges
+  if (hasExposedEdge) {
+    traceExposedBoundary(ctx, px, py, tx, ty, mask, 7, 4);
     ctx.strokeStyle = 'rgba(251, 146, 60, 0.75)';
     ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
     ctx.stroke();
   }
 
@@ -696,11 +808,12 @@ export function drawOrganicAccentTile(
     }
   }
 
-  // Subtle notched border edging where road/plaza meets grass or dirt
+  // Subtle notched border edging ONLY where road/plaza meets grass or dirt (never internal seams)
   if (!mask.n || !mask.s || !mask.e || !mask.w) {
-    traceOrganicTilePath(ctx, px, py, tx, ty, mask, isRoad ? 7 : 6, 2);
+    traceExposedBoundary(ctx, px, py, tx, ty, mask, isRoad ? 7 : 6, 2);
     ctx.strokeStyle = 'rgba(42, 30, 18, 0.28)';
     ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
     ctx.stroke();
   }
 
