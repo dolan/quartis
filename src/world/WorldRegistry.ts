@@ -14,6 +14,13 @@ import { createAquatisMap } from './maps/aquatis.ts';
 import { createMagmasaMap } from './maps/magmasa.ts';
 import { createQuartisDepthsMap } from './maps/quartisDepths.ts';
 import { createDeadDropMap } from './maps/deadDrop.ts';
+import {
+  createAquatisAnnexMap,
+  createDeadDropAnnexMap,
+  createMagmasaAnnexMap,
+  createQuartisAnnexMap,
+  createStratoaAnnexMap,
+} from './maps/annexes.ts';
 
 export type MapCategory = 'village' | 'overworld' | 'interior' | 'underworld' | 'test';
 
@@ -55,10 +62,15 @@ const interiorEntries: WorldMapEntry[] = interiorDefs.map((def) => ({
 
 const underworldEntries: WorldMapEntry[] = [
   { id: 'stratoa', label: 'UW1: Stratoa (60×44 Lava Tubes)', category: 'underworld', featured: true, create: createStratoaMap },
+  { id: 'stratoa_annex', label: 'UW1B: Stratoa Ordnance Annex', category: 'underworld', create: createStratoaAnnexMap },
   { id: 'aquatis', label: 'UW2: Aquatis (60×44 Flooded Basin)', category: 'underworld', featured: true, create: createAquatisMap },
+  { id: 'aquatis_annex', label: 'UW2B: Aquatis Cold-Sink Vault', category: 'underworld', create: createAquatisAnnexMap },
   { id: 'magmasa', label: 'UW3: Magmasa (60×44 Hotspot Kilns)', category: 'underworld', featured: true, create: createMagmasaMap },
+  { id: 'magmasa_annex', label: 'UW3B: Magmasa Slag-Forge Annex', category: 'underworld', create: createMagmasaAnnexMap },
   { id: 'quartis_depths', label: 'UW4: Quartis (60×44 Crystal Karst)', category: 'underworld', featured: true, create: createQuartisDepthsMap },
+  { id: 'quartis_annex', label: 'UW4B: Quartis Crystal Seam Vault', category: 'underworld', create: createQuartisAnnexMap },
   { id: 'dead_drop', label: 'END: Dead Drop (56×42 Lattice Relay)', category: 'underworld', featured: true, create: createDeadDropMap },
+  { id: 'dead_drop_annex', label: 'ENDB: Dead Drop Scuttle Sub-Array', category: 'underworld', create: createDeadDropAnnexMap },
 ];
 
 const testEntries: WorldMapEntry[] = [

@@ -11,6 +11,8 @@ export interface MatterPrinterRecipe {
   salvageName: string;
   salvageAmount: number;
   functionDesc: string;
+  /** If true, printing this consumable recharges the Railgun Capacitor Cell to 100%. */
+  refillsRailgunCharge?: boolean;
 }
 
 /**
@@ -112,6 +114,32 @@ export const MATTER_PRINTER_RECIPES: MatterPrinterRecipe[] = [
     salvageName: 'Refined Feedstock',
     salvageAmount: 1,
     functionDesc: 'High-density fuel burst for final relay defense',
+  },
+  {
+    id: 'railgun_capacitor_cell',
+    villageId: 'cinderstep',
+    name: 'Railgun Capacitor Cell',
+    isPermanentUnlock: false,
+    meteors: 1,
+    astralOrbs: 0,
+    salvageId: 'magmasa_vent_core',
+    salvageName: 'Magmasa Vent Core',
+    salvageAmount: 1,
+    functionDesc: 'Recharges Magnetic Railgun high-voltage power unit to 100%',
+    refillsRailgunCharge: true,
+  },
+  {
+    id: 'karst_capacitor_cell',
+    villageId: 'karstwatch',
+    name: 'Karst Capacitor Cell',
+    isPermanentUnlock: false,
+    meteors: 1,
+    astralOrbs: 0,
+    salvageId: 'refined_feedstock',
+    salvageName: 'Refined Feedstock',
+    salvageAmount: 1,
+    functionDesc: 'Recharges Magnetic Railgun high-voltage power unit to 100%',
+    refillsRailgunCharge: true,
   },
 ];
 

@@ -22,6 +22,7 @@ export type PlayerDamageKind = 'beam' | 'bite' | 'touch';
 export interface CombatCallbacks {
   onEnemyDamaged: (enemy: EnemyEntity, damage: number) => void;
   onEnemyKilled: (enemy: EnemyEntity) => void;
+  onEnemyDeflected?: (enemy: EnemyEntity, hint?: string) => void;
   onPlayerDamaged: (damage: number, damageKind?: PlayerDamageKind, sourceEnemy?: EnemyEntity) => void;
   onDropCollected: (drop: DropEntity) => void;
 }
@@ -119,7 +120,8 @@ export function updateSpinCharge(
   dtMs: number,
 ): SpinChargeResult {
   const activeWeapon = playerState.equipment.weapon;
-  const isMeleeWeapon = !activeWeapon || activeWeapon.weaponKind !== 'particle_beam';
+  const isMeleeWeapon =
+    !activeWeapon || !activeWeapon.weaponKind || activeWeapon.weaponKind === 'melee';
 
   if (
     !isMeleeWeapon ||
@@ -219,6 +221,7 @@ function checkSpinHits(
       player.y,
       callbacks,
       COMBAT_CONFIG.spinKnockbackMultiplier,
+      playerState.equipment.weapon?.id,
     );
   }
 }
@@ -252,7 +255,15 @@ function checkMeleeHits(
     }
 
     player.attack.hitEnemyIds.add(enemy.id);
-    applyDamageToEnemy(enemy, effectiveAttack, player.x, player.y, callbacks);
+    applyDamageToEnemy(
+      enemy,
+      effectiveAttack,
+      player.x,
+      player.y,
+      callbacks,
+      1,
+      playerState.equipment.weapon?.id,
+    );
   }
 }
 
@@ -289,6 +300,7 @@ export function fireParticleBeam(
     id: `proj_${nextProjectileId++}`,
     kind: 'particle_beam',
     owner: 'player',
+    sourceWeaponId: weapon.id,
     x: player.x + dx * 13,
     y: player.y + dy * 13,
     vx: dx * COMBAT_CONFIG.particleBeamSpeed,
@@ -305,6 +317,63 @@ export function fireParticleBeam(
   });
 
   player.beamCooldownMs = COMBAT_CONFIG.particleBeamCooldownMs;
+  return 'fired';
+}
+
+export type FireRailgunResult =
+  | 'fired'
+  | 'insufficient_charge'
+  | 'cooldown'
+  | 'not_railgun_weapon';
+
+/**
+ * Fires a hypersonic magnetic slug when a railgun weapon is equipped,
+ * drawing from its expensive separate high-voltage capacitor cell (`railgunCharge`).
+ */
+export function fireRailgun(
+  player: PlayerEntity,
+  playerState: PlayerState,
+  projectiles: ProjectileEntity[],
+): FireRailgunResult {
+  const weapon = playerState.equipment.weapon;
+  if (!weapon || weapon.weaponKind !== 'railgun') {
+    return 'not_railgun_weapon';
+  }
+  if (player.hop.active || player.hitStunMs > 0 || player.railgunCooldownMs > 0) {
+    return 'cooldown';
+  }
+
+  const cost = weapon.railgunChargeCost ?? COMBAT_CONFIG.railgunDefaultChargeCost;
+  if (playerState.railgunCharge < cost) {
+    return 'insufficient_charge';
+  }
+
+  playerState.railgunCharge = Math.max(0, playerState.railgunCharge - cost);
+
+  const { dx, dy } = directionVector(player.facing);
+  const damage = Math.max(8, Math.round(getEffectiveAttack(playerState) * 1.25));
+
+  projectiles.push({
+    id: `proj_${nextProjectileId++}`,
+    kind: 'railgun_slug',
+    owner: 'player',
+    sourceWeaponId: weapon.id,
+    x: player.x + dx * 14,
+    y: player.y + dy * 14,
+    vx: dx * COMBAT_CONFIG.railgunSpeed,
+    vy: dy * COMBAT_CONFIG.railgunSpeed,
+    z: player.z,
+    radius: 6,
+    damage,
+    distanceTraveled: 0,
+    maxDistance: COMBAT_CONFIG.railgunMaxDistance,
+    returning: false,
+    spinAngle: Math.atan2(dy, dx),
+    hitEnemyIds: new Set<string>(),
+    alive: true,
+  });
+
+  player.railgunCooldownMs = COMBAT_CONFIG.railgunCooldownMs;
   return 'fired';
 }
 
@@ -331,6 +400,7 @@ export function launchBoomerang(
     id: `proj_${nextProjectileId++}`,
     kind: 'boomerang',
     owner: 'player',
+    sourceWeaponId: 'boomerang',
     x: player.x + dx * 12,
     y: player.y + dy * 12,
     vx: dx * COMBAT_CONFIG.boomerangSpeed,
@@ -364,7 +434,7 @@ export function updateProjectiles(
   for (const proj of projectiles) {
     if (!proj.alive) continue;
 
-    if (proj.kind === 'particle_beam') {
+    if (proj.kind === 'particle_beam' || proj.kind === 'railgun_slug') {
       const stepX = proj.vx * dt;
       const stepY = proj.vy * dt;
       const nextX = proj.x + stepX;
@@ -389,6 +459,7 @@ export function updateProjectiles(
             cell.door.requiredKeyTool,
             playerKeyTools,
             cell.door.requiresMiniBossDefeated,
+            cell.door.requiredSwitchCombo,
           ));
 
       if (hitSolid) {
@@ -404,14 +475,22 @@ export function updateProjectiles(
         continue;
       }
 
-      // Piercing collimated particle beam hits enemies along the same z layer
+      // Piercing collimated beam or hypersonic railgun slug hits enemies along the same z layer
       for (const enemy of enemies) {
         if (enemy.hp <= 0 || enemy.z !== proj.z) continue;
         if (proj.hitEnemyIds.has(enemy.id)) continue;
         const dist = Math.hypot(enemy.x - proj.x, enemy.y - proj.y);
         if (dist <= enemy.radius + proj.radius + 2) {
           proj.hitEnemyIds.add(enemy.id);
-          applyDamageToEnemy(enemy, proj.damage, proj.x - proj.vx * 0.05, proj.y - proj.vy * 0.05, callbacks);
+          applyDamageToEnemy(
+            enemy,
+            proj.damage,
+            proj.x - proj.vx * 0.05,
+            proj.y - proj.vy * 0.05,
+            callbacks,
+            proj.kind === 'railgun_slug' ? 1.35 : 1,
+            proj.sourceWeaponId,
+          );
         }
       }
       continue;
@@ -441,6 +520,7 @@ export function updateProjectiles(
             cell.door.requiredKeyTool,
             playerKeyTools,
             cell.door.requiresMiniBossDefeated,
+            cell.door.requiredSwitchCombo,
           ));
 
       if (hitWall || !map.inBounds(tx, ty)) {
@@ -478,7 +558,7 @@ export function updateProjectiles(
       const dist = Math.hypot(enemy.x - proj.x, enemy.y - proj.y);
       if (dist <= enemy.radius + proj.radius) {
         proj.hitEnemyIds.add(enemy.id);
-        applyDamageToEnemy(enemy, proj.damage, proj.x, proj.y, callbacks);
+        applyDamageToEnemy(enemy, proj.damage, proj.x, proj.y, callbacks, 1, proj.sourceWeaponId);
         if (!proj.returning) {
           proj.returning = true;
         }
@@ -503,7 +583,19 @@ export function applyDamageToEnemy(
   sourceY: number,
   callbacks: CombatCallbacks,
   knockbackMultiplier = 1,
+  weaponId?: string,
 ): void {
+  // Specialized armor / shielding check: certain mini-bosses are only vulnerable to specific counter-weapons
+  if (
+    enemy.vulnerableWeaponIds &&
+    enemy.vulnerableWeaponIds.length > 0 &&
+    (!weaponId || !enemy.vulnerableWeaponIds.includes(weaponId))
+  ) {
+    enemy.hitFlashMs = 70;
+    callbacks.onEnemyDeflected?.(enemy, enemy.immunityHint);
+    return;
+  }
+
   const damage = Math.max(1, rawAttack - enemy.defense);
   enemy.hp = Math.max(0, enemy.hp - damage);
   enemy.hitFlashMs = COMBAT_CONFIG.enemyHitFlashMs;

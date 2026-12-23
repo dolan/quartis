@@ -7,6 +7,7 @@ import type {
   MapDefinition,
   PortalDef,
   StairMeta,
+  SwitchComboRequirement,
   TileCell,
 } from '../types/world.ts';
 
@@ -26,6 +27,7 @@ export interface LockedDoorHit {
   doorId: string;
   dungeonId: string;
   requiredSwitchId?: string;
+  requiredSwitchCombo?: SwitchComboRequirement;
   requiredKeyTool?: string;
   requiredKeyToolName?: string;
   requiresMiniBossDefeated?: boolean;
@@ -38,6 +40,7 @@ export interface SwitchHit {
   switchId: string;
   dungeonId: string;
   label: string;
+  toggleable?: boolean;
 }
 
 export function directionVector(dir: Direction): { dx: number; dy: number } {
@@ -132,6 +135,7 @@ export class TileMap {
     requiredKeyTool?: string,
     playerKeyTools: readonly string[] = [],
     requiresMiniBossDefeated?: boolean,
+    requiredSwitchCombo?: SwitchComboRequirement,
   ): boolean {
     if (requiredKeyTool) {
       return playerKeyTools.includes(requiredKeyTool);
@@ -140,6 +144,12 @@ export class TileMap {
     if (!progress) return false;
     if (requiresMiniBossDefeated) {
       return progress.miniBossDefeated;
+    }
+    if (requiredSwitchCombo) {
+      return requiredSwitchCombo.switchIds.every(
+        (swId, idx) =>
+          progress.triggeredSwitches.includes(swId) === Boolean(requiredSwitchCombo.targetPattern[idx]),
+      );
     }
     if (requiredSwitchId && progress.triggeredSwitches.includes(requiredSwitchId)) {
       return true;
@@ -184,6 +194,7 @@ export class TileMap {
           cell.door.requiredKeyTool,
           playerKeyTools,
           cell.door.requiresMiniBossDefeated,
+          cell.door.requiredSwitchCombo,
         );
       case 'empty':
       case 'wall':
@@ -403,6 +414,7 @@ export class TileMap {
             cell.door.requiredKeyTool,
             playerKeyTools,
             cell.door.requiresMiniBossDefeated,
+            cell.door.requiredSwitchCombo,
           )
         ) {
           return {
@@ -412,6 +424,7 @@ export class TileMap {
             doorId: cell.door.doorId,
             dungeonId: cell.door.dungeonId,
             requiredSwitchId: cell.door.requiredSwitchId,
+            requiredSwitchCombo: cell.door.requiredSwitchCombo,
             requiredKeyTool: cell.door.requiredKeyTool,
             requiredKeyToolName: cell.door.requiredKeyToolName,
             requiresMiniBossDefeated: cell.door.requiresMiniBossDefeated,
@@ -443,6 +456,7 @@ export class TileMap {
               switchId: cell.switchMeta.switchId,
               dungeonId: cell.switchMeta.dungeonId,
               label: cell.switchMeta.label,
+              toggleable: cell.switchMeta.toggleable,
             };
           }
         }

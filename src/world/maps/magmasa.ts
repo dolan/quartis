@@ -1,3 +1,4 @@
+import { BASIN_QUENCH_CLEAVER } from '../../systems/Progression.ts';
 import type { MapDefinition } from '../../types/world.ts';
 import {
   addPerimeterWalls,
@@ -64,8 +65,25 @@ export function createMagmasaMap(): MapDefinition {
 
   // =========================================================================
   // EAST KILN TERRACE (z = 1): x = 38..55, y = 12..29
+  // Houses Kiln-Warden Korv (Mini-Boss) guarding the Slag-Forge Annex hatch!
   // =========================================================================
   buildPlateau(z0, z1, 38, 12, 55, 29, true);
+  for (let y = 13; y <= 18; y++) {
+    z1[y][51] = { kind: 'wall' };
+  }
+  for (let x = 51; x <= 55; x++) {
+    z1[13][x] = { kind: 'wall' };
+    z1[18][x] = { kind: 'wall' };
+  }
+  z1[15][51] = {
+    kind: 'door',
+    door: {
+      doorId: 'magmasa_miniboss_gate',
+      dungeonId: MAGMASA_DUNGEON_ID,
+      requiresMiniBossDefeated: true,
+    },
+  };
+  placePortalTiles(z1, 54, 15, 1, 2, 0);
   for (const lx of [44, 45, 46, 51, 52]) {
     z1[29][lx] = { kind: 'ledge', ledge: { dropDir: 'down', dropDistanceTiles: 2 } };
   }
@@ -135,6 +153,20 @@ export function createMagmasaMap(): MapDefinition {
         targetFacing: 'down',
         label: 'Return to Cinderstep Outpost [A5]',
       },
+      {
+        id: 'magmasa_to_annex',
+        tileX: 54,
+        tileY: 15,
+        width: 1,
+        height: 2,
+        z: 1,
+        targetMapId: 'magmasa_annex',
+        targetTileX: 3,
+        targetTileY: 11,
+        targetZ: 0,
+        targetFacing: 'right',
+        label: 'Enter Magmasa Slag-Forge Annex',
+      },
     ],
     hazards: [
       // Eddy-Hotspot Quench plates
@@ -153,6 +185,26 @@ export function createMagmasaMap(): MapDefinition {
       { id: 'mag_e4', name: 'East Annealer Rig', archetype: 'kiln_drone', tileX: 47, tileY: 24, z: 1, patrolRadiusPx: 64, hp: 40, attack: 10, xpReward: 38 },
       { id: 'mag_e5', name: 'Crown Sentinel', archetype: 'kiln_drone', tileX: 30, tileY: 5, z: 2, patrolRadiusPx: 64, hp: 44, attack: 11, xpReward: 44 },
       { id: 'mag_e6', name: 'Vault Furnace Guard', archetype: 'kiln_drone', tileX: 49, tileY: 37, z: 0, patrolRadiusPx: 54, hp: 42, attack: 10, xpReward: 40 },
+      // MAGMASA MINI-BOSS: Kiln-Warden Korv — Superheated Basalt-Slag Plating only vulnerable to Lv 5 Basin-Quench Cleaver!
+      {
+        id: 'mag_miniboss_korv',
+        name: 'Kiln-Warden Korv',
+        archetype: 'kiln_drone',
+        tileX: 46,
+        tileY: 16,
+        z: 1,
+        patrolRadiusPx: 44,
+        hp: 120,
+        attack: 16,
+        defense: 4,
+        speed: 70,
+        xpReward: 145,
+        isMiniBoss: true,
+        vulnerableWeaponIds: [BASIN_QUENCH_CLEAVER.id],
+        immunityHint:
+          'Superheated Basalt-Slag Plating shrugs off standard weapons — needs thermal-shock quench from the Lv 5 Basin-Quench Cleaver (Aquatis Cold-Sink Vault)!',
+        miniBossArtifact: 'Quenched Slag Manifold',
+      },
     ],
     keySpawns: [
       { id: 'magmasa_key_01', dungeonId: MAGMASA_DUNGEON_ID, tileX: 6, tileY: 26, z: 1 },

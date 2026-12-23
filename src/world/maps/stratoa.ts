@@ -1,4 +1,3 @@
-import { SYNDICATE_PARTICLE_BEAM } from '../../systems/Progression.ts';
 import type { MapDefinition } from '../../types/world.ts';
 import {
   addPerimeterWalls,
@@ -90,9 +89,10 @@ export function createStratoaMap(): MapDefinition {
 
   // =========================================================================
   // EAST PARAMAGNETIC TAILINGS WING (z = 1): x = 38..55, y = 13..28
-  // Holds Stratoa Dungeon Key guarded by Flux Slip pull zone + one-way drop chutes
+  // Holds Stratoa Dungeon Key guarded by Flux Slip pull zone + Ordnance Annex portal
   // =========================================================================
   buildPlateau(z0, z1, 38, 13, 55, 28, true);
+  placePortalTiles(z1, 54, 15, 1, 2, 0);
   for (const lx of [43, 44, 45, 50, 51]) {
     z1[28][lx] = { kind: 'ledge', ledge: { dropDir: 'down', dropDistanceTiles: 2 } };
   }
@@ -172,6 +172,20 @@ export function createStratoaMap(): MapDefinition {
         targetFacing: 'down',
         label: 'Return to Locksmouth Village',
       },
+      {
+        id: 'stratoa_to_annex',
+        tileX: 54,
+        tileY: 15,
+        width: 1,
+        height: 2,
+        z: 1,
+        targetMapId: 'stratoa_annex',
+        targetTileX: 3,
+        targetTileY: 11,
+        targetZ: 0,
+        targetFacing: 'right',
+        label: 'Enter Stratoa Ordnance Annex',
+      },
     ],
     readables: [
       {
@@ -200,7 +214,7 @@ export function createStratoaMap(): MapDefinition {
       { id: 'str_e1', name: 'Basalt Mite', archetype: 'basalt_mite', tileX: 24, tileY: 38, z: 0, patrolRadiusPx: 54, hp: 20, attack: 6, xpReward: 20 },
       { id: 'str_e_approach', name: 'Tube Crawler', archetype: 'basalt_mite', tileX: 35, tileY: 38, z: 0, patrolRadiusPx: 54, hp: 20, attack: 6, xpReward: 20 },
 
-      // STRATOA MINI-BOSS: Syndicate Soldier guarding the forward gate & dropping Level 3 Particle Beam!
+      // STRATOA MINI-BOSS: Syndicate Soldier guarding the forward gate (Particle Lance hidden in Ordnance Annex behind!)
       {
         id: 'str_miniboss_voss',
         name: 'Vanguard Lancer Voss',
@@ -215,7 +229,7 @@ export function createStratoaMap(): MapDefinition {
         xpReward: 65,
         speed: 68,
         isMiniBoss: true,
-        weaponDrop: SYNDICATE_PARTICLE_BEAM,
+        miniBossArtifact: 'Vanguard Emitter Core',
       },
 
       { id: 'str_e2', name: 'Tube Crawler', archetype: 'basalt_mite', tileX: 29, tileY: 21, z: 0, patrolRadiusPx: 72, hp: 24, attack: 7, xpReward: 22 },

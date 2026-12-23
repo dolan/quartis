@@ -252,9 +252,11 @@ export class PauseScreen {
         const isActive = p.equipment.weapon?.id === w.id;
         const meetsLevel = p.level >= w.minLevel;
         const kindTag =
-          w.weaponKind === 'particle_beam'
-            ? `BEAM • ${w.naniteCost ?? 8}% NANITES`
-            : 'MELEE';
+          w.weaponKind === 'railgun'
+            ? `RAILGUN • ${w.railgunChargeCost ?? 25}% CELL (${Math.round(p.railgunCharge)}%)`
+            : w.weaponKind === 'particle_beam'
+              ? `BEAM • ${w.naniteCost ?? 8}% NANITES`
+              : 'MELEE';
         const btnLabel = isActive
           ? 'ACTIVE'
           : meetsLevel

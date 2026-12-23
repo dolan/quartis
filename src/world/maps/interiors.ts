@@ -338,7 +338,7 @@ export function createAllInteriorMaps(): MapDefinition[] {
           z: 0,
           facing: 'down',
           dialogue:
-            'The Blind: You climbed all the way across Terresla to reach the shield volcano. Remember this: someone stripped Terresla clean of Imperial Stock epochs before humanity arrived. Quartis is brittle—treat every failure mode with respect.',
+            'The Blind: You climbed all the way across Terresla to reach the shield volcano. Someone stripped Terresla clean of Imperial Stock epochs before humanity arrived—Quartis is brittle, so respect every failure mode. And if you\'re trying to crack the Slag-Forge Annex inside Magmasa, I wired those five Gen-2 thermal bleed valves myself: Valve 1 OFF, Valve 2 ON, Valve 3 ON, Valve 4 OFF, Valve 5 ON. Memorize it—I don\'t write things down.',
         },
       ],
       readables: [
@@ -421,7 +421,7 @@ export function createAllInteriorMaps(): MapDefinition[] {
           facing: 'right',
           villageId: 'cinderstep',
           dialogue:
-            'Kiln-Boss Tarek: Rough country outside these doors—kiln drones swarm the ash flats. Bring Magmasa Vent Cores back to The Forge here to print a Hysteresis-Reset Frame and Annealed Heat-Sink Liner.',
+            'Kiln-Boss Tarek: Rough country outside these doors—kiln drones swarm the ash flats, and Warden Korv\'s superheated slag plating laughs off regular steel unless you flash-quench it with cold-basin gear from Aquatis. Past Korv, the Slag-Forge Annex runs on five old Gen-2 bleed valves—Syndicate wiped the chart, so only the blind hermit up on The Flank Summit [A2] still knows the sequence.',
         },
         {
           id: 'int_the_forge_printer',

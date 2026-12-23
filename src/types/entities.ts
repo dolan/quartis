@@ -41,6 +41,7 @@ export interface PlayerEntity {
   knockbackVy: number;
   boomerangCooldownMs: number;
   beamCooldownMs: number;
+  railgunCooldownMs: number;
   spinChargeMs: number;
   spinCooldownMs: number;
   animTime: number;
@@ -84,6 +85,12 @@ export interface EnemyEntity {
   animTime: number;
   isMiniBoss?: boolean;
   weaponDrop?: EquipmentItem;
+  /** If non-empty, only attacks made with one of these weapon IDs can damage this enemy. */
+  vulnerableWeaponIds?: string[];
+  /** Diegetic hint shown when attacks bounce off this enemy's armor/shielding. */
+  immunityHint?: string;
+  /** Artifact name awarded when this mini-boss is defeated. */
+  miniBossArtifact?: string;
 }
 
 export interface NpcEntity {
@@ -141,8 +148,9 @@ export interface RealtimeMarqueeState {
 
 export interface ProjectileEntity {
   id: string;
-  kind: 'boomerang' | 'particle_beam';
+  kind: 'boomerang' | 'particle_beam' | 'railgun_slug';
   owner: 'player';
+  sourceWeaponId?: string;
   x: number;
   y: number;
   vx: number;

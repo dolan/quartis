@@ -106,7 +106,7 @@ Implemented in `src/ui/PauseScreen.ts`, `src/render/MiniMapRenderer.ts`, and `sr
 
 ## 8. Combat, Weapons, Mini-Boss Encounters, Hazards & Progression Schema (`src/types/state.ts`)
 ~~~ts
-export type WeaponKind = 'melee' | 'particle_beam';
+export type WeaponKind = 'melee' | 'particle_beam' | 'railgun';
 
 export interface EquipmentItem {
   id: string;
@@ -114,6 +114,7 @@ export interface EquipmentItem {
   slot: 'weapon' | 'armor';
   weaponKind?: WeaponKind;
   naniteCost?: number; // Pressurized nanite fuel consumed per shot (e.g. Particle Beam)
+  railgunChargeCost?: number; // High-voltage capacitor charge consumed per shot (e.g. 25%)
   minLevel: number; // Level-gated; no gear-leveling/upgrading
   attackBonus: number;
   defenseBonus: number;
@@ -136,7 +137,9 @@ export interface PlayerState {
   readLoreIds: string[]; // Permanently archived collectible readables (never NPC dialogue)
   sunStoneFragments: number; // 0..7
   salvage: Record<string, number>;
+  foodInventory: Record<string, number>;
   naniteFuel: number; // 0..100
+  railgunCharge: number; // 0..100 separate expensive high-voltage capacitor cell
 }
 
 export interface DungeonProgress {
@@ -152,6 +155,10 @@ export interface DungeonProgress {
   * **Melee Weapons (`weaponKind: 'melee'`):** Quick slash arc (`45/125/110 ms`, `30 px` reach, zero nanite draw; starter: *Colonial Utility Blade*).
   * **Charged Spin Attack — Inductive Spin Cleave (`weaponKind: 'melee'`):** Holding Primary Attack (`attackHeld` on keyboard `J`/`Space`, gamepad `A`, or mobile right-half hold) charges the blade's inductive edge capacitor over `650 ms` (at `0.65×` braced move speed with a radial charge ring + ready spark). Releasing at full charge unleashes a 360° whirlwind cleave (`50 px` radius, `260 ms` active + `140 ms` recovery, `2.0×` damage, `1.45×` knockback, same-`z` collision, clockwise 4-direction sprite spin) followed by a `1800 ms` thermal dissipation cooldown before charging again (quick melee slashes remain available during cooldown). Early release, hit-stun, ledge hops, or switching to a particle beam cleanly cancels charge.
   * **Powered Ranged Weapons (`weaponKind: 'particle_beam'`):** Primary Attack fires a collimated particle beam bolt (`420 px/s`, `224 px` max range, `240 ms` cooldown, same-`z` collision with enemies and walls) that deducts `weapon.naniteCost` (default `8%`) from `playerState.naniteFuel` per shot. Insufficient nanites trigger a diegetic low-fuel alert instead of firing. Example: Level 3 *Syndicate Particle Lance* (`+8 ATK`, `minLevel: 3`, `8%` nanites/shot).
+  * **Magnetic Slug Railguns (`weaponKind: 'railgun'`):** Primary Attack fires a hypersonic piercing ferromagnetic slug (`640 px/s`, `320 px` max range, `420 ms` cooldown, `1.25×` ATK, `1.35×` knockback) drawing `25%` per shot (4 shots/cell) from a separate expensive high-voltage capacitor power unit (`playerState.railgunCharge`), recharged via steep Ledger Scrip fees (`170 + 10 * areaMobLevel` G) at Refuel Stations or by printing a *Capacitor Charge Cell* at Cinderstep/Karstwatch Matter Printers. Example: Level 7 *Kiln-Forged Magnetic Railgun* (`+18 ATK`, `minLevel: 7`).
+  * **Logarithmic Level Curve (`xpForLevel`):** Level scales logarithmically with total XP (`xpForLevel(L) = Math.round(60 * Math.pow(1.75, L - 2))`), requiring ~12,240 cumulative XP to reach Level 10 so indirect level requirements on counter-weapons (Lv 3 → Lv 5 → Lv 7 → Lv 9) meaningfully reward overworld exploration.
+  * **Specialized Mini-Boss Weapon Vulnerabilities & Deflection:** Mini-bosses may declare `vulnerableWeaponIds` and `immunityHint`. Attacks from other weapons or boomerangs deal `0` damage, trigger `"DEFLECTED!"` + a diegetic armor hint, and require obtaining and leveling into the prior dungeon annex's counter-weapon.
+  * **Toggleable 5-Switch Combination Locks & Lethal Portals:** Switches with `toggleable: true` flip ON/OFF via `toggleDungeonSwitch`; doors with `requiredSwitchCombo` unseal only when all 5 switches match `targetPattern`. Portals with `lethalUnlessSwitchId` trigger instant lethal detonation if breached before disarming the named switch (used for Dead Drop's armed Scuttle Charge on the Focal Core threshold).
   * **Secondary Boomerang:** Single-active boomerang (`280 px/s`, `180 ms` cooldown, `0.75×` damage, scoops drops on same `z`).
   * **Hit Response & AI:** `600 ms` blinking i-frames, telegraphed lunging enemies across 6 archetypes (`stalker`, `pirate`, `basalt_mite`, `basin_leviathan`, `kiln_drone`, `karst_sentinel`).
 * **Ambient Spawning & Mini-Boss Encounter Contract (`src/engine/GameEngine.ts`):**
@@ -163,11 +170,11 @@ export interface DungeonProgress {
 
 ---
 
-## 9. World Architecture (`67` Interconnected Maps)
+## 9. World Architecture (`72` Interconnected Maps)
 * **Overworld (`src/world/overworld/OverworldAtlas.ts`, `sectorBuilder.ts`):** `8 × 6 = 48` scrolling `40×28` sectors (`53,760` tiles) spanning Tier 1 Grasslands, Tier 2 Walk-Under Canopy Forests, Tier 3 Sumpwell Wetlands & Badlands, Tier 4 Shield Volcano (*The Flank*) & Volcanic Ashlands, and Tier 5 Deep Karst & Relay Highlands.
 * **Safe Villages (`src/world/maps/villages.ts`):** 4 Dragon-Warrior-style dedicated town maps (`village_charterdown`, `village_breadbasket`, `village_locksmouth`, `village_weirs_edge`).
 * **Rough Frontier Outposts:** Built directly inside monster-infested overworld sectors (`[E3]` Tollgate, `[A5]` Cinderstep, `[F6]` Karstwatch).
 * **Building Interiors (`src/world/maps/interiors.ts`):** 9 dedicated enterable interior maps (*Your Quarters* — New Game starting location `DEFAULT_START_MAP_ID = 'int_player_quarters'`, *Vance's Office*, *Longevity Clinic*, *Old Gus's Fab*, *Jin's & Reyes's*, *The Blind*, *Zero-Sum*, *Tarek's Annealing House*, *Okafor's Refining Lab*).
 * **Death Respawn Contract (`GameEngine.respawnPlayer`):** If HP reaches `0`, the player is restored to full HP and respawned in the center of Charterdown Square (`village_charterdown`, tile `(16, 14)`).
-* **Multi-Chamber Dungeons (`60 × 44` / `56 × 42`):** `stratoa`, `aquatis`, `magmasa`, `quartis_depths`, and `dead_drop` (plus M1 test room `quartis_m1_courtyard`). Early explorers can reach `quartis_depths` and `dead_drop` gates from game start, face lethal high-level forecourt mobs, and encounter airtight Phase-Key Containment Bulkheads keeping the final boss & deep extraction sealed until earlier phases are complete.
+* **Multi-Chamber Dungeons & Connected Annexes (`src/world/maps/annexes.ts`):** 5 primary dungeons (`stratoa`, `aquatis`, `magmasa`, `quartis_depths`, `dead_drop`) plus 5 connected puzzle/mini-boss annex sub-screens (`stratoa_annex`, `aquatis_annex`, `magmasa_annex`, `quartis_annex`, `dead_drop_annex`) and M1 test room `quartis_m1_courtyard`. Early explorers can reach `quartis_depths` and `dead_drop` gates from game start, face lethal high-level forecourt mobs, and encounter airtight Phase-Key Containment Bulkheads keeping the final boss & deep extraction sealed until earlier phases are complete.
 * **Debug Atlas Generation (`scripts/generate-overworld-map.ts`):** Run `npm run map:debug` to render a high-resolution annotated PNG reference of the entire `8 × 6` overworld (`media/overworld-debug-map.png`) directly from the live tilemaps, including macro-region boundaries, towns, rough outposts, interiors, portals, chests, hazards, enemy spawns, and calibrated target mob levels.

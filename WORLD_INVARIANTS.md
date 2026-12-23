@@ -128,15 +128,21 @@ Every staging village must include three standard utility stations: **(1) Nanite
 | `lore_magmasa_kilns` | `book` (3 pages) | Tarek's Annealing House (`int_cinderstep_forge`) | Cleaving, phase-sorting, annealing, and passivating Quartis crystal; managing Hysteresis Creep across pylon cycles. |
 | `lore_zero_sum_manifesto` | `note` (2 pages) | Outlier "Zero-Sum" (`int_zero_sum_cottage`) | Syndicate Warlord's strategy: weaponizing the Five Failure Modes to keep Dead Drop dark and rule an un-audited kingdom. |
 | `lore_dead_drop_checklist` | `log` (2 pages) | Okafor's Refining Lab (`int_karstwatch_lab`) | Final Act protocol ("The Pinhole & The Bed"): Aperture-Grade Housing, live relay hold, astrometry sync, stasis pods, and sub-light burn. |
+| `lore_stratoa_annex_log` | `note` (2 pages) | Stratoa Ordnance Annex (`stratoa_annex`) | Spallation-Rated Visor optical bulkhead sealing the Lv 3 Particle Lance; hints at Corsair Vane's ceramic-laminate rig in Aquatis. |
+| `lore_aquatis_switch_slip` | `note` (2 pages) | Aquatis Under-Bridge Back Corner (`aquatis`) | Line-Tech Dara's lost 5-switch ON/OFF busbar combination slip (`1:ON, 2:OFF, 3:ON, 4:ON, 5:OFF`) for the Cold-Sink Vault. |
+| `lore_aquatis_annex_log` | `log` (2 pages) | Aquatis Cold-Sink Vault (`aquatis_annex`) | Basin-Quench Cleaver cryo-edge manifest; hints at cracking Kiln-Warden Korv's superheated slag plating in Magmasa. |
+| `lore_magmasa_annex_log` | `note` (2 pages) | Magmasa Slag-Forge Annex (`magmasa_annex`) | Kiln-Forged Magnetic Railgun fracture ledger; expensive capacitor power unit; counters Warden Sael's laminated Quartis armor. |
+| `lore_quartis_annex_log` | `log` (2 pages) | Quartis Crystal Seam Vault (`quartis_annex`) | Annealed Quartis Edge resonance report; counters Praetorian Halvek's Flux-Slip Deflector Rig in Dead Drop. |
+| `lore_dead_drop_forecourt_warn` | `note` (2 pages) | Dead Drop Forecourt (`dead_drop`) | Urgent warning that the Focal Core threshold is rigged with a lethal Quench-Cascade Scuttle Charge; directs player to West Sub-Array. |
+| `lore_dead_drop_scuttle_warn` | `note` (2 pages) | Dead Drop Sub-Array (`dead_drop_annex`) | Scuttle-Charge wiring schematic detailing Praetorian Halvek's gate and the upper disarm interlock. |
 
-### Canonical Dungeon Boss Prizes / Area Artifacts & Mini-Boss Drops
-Each underworld awards diegetic, hardware-grounded artifacts recorded in `DungeonProgress.artifacts` (plus notable level-gated weapons):
-* **Stratoa Mini-Boss (*Vanguard Lancer Voss* — Syndicate Soldier):** Gates the forward lava-tube bulkhead while leaving the Locksmouth entrance open for retreat; drops the Level 3 **Syndicate Particle Lance** (`+8 ATK`, `minLevel: 3`, consumes `8%` pressurized nanite fuel per collimated beam discharge) and records the *Vanguard Emitter Core* artifact.
-* **Stratoa Main Boss:** *Annealed Busbar Core*
-* **Aquatis:** *Hostage Rig Transponder*
-* **Magmasa:** *Plume Annealing Stabilizer*
-* **Quartis Depths:** *High-Purity Quartis Prism*
-* **Dead Drop:** *Lattice Astrometry Key*
+### Canonical Dungeon Boss Prizes / Area Artifacts & Mini-Boss Counter-Weapon Chain
+Each underworld features a Mini-Boss gating a connected Annex sub-screen with a physical/exploration puzzle guarding the level-gated counter-weapon for the next area (encouraging overworld exploration via the logarithmic level curve):
+* **UW1 Stratoa — Mini-Boss *Vanguard Lancer Voss* (Artifact: *Vanguard Emitter Core*):** Vulnerable to starter weapons. Behind Voss's gate lies **Stratoa: Ordnance Annex** (`stratoa_annex`), where synthesizing the **Spallation-Rated Visor** unlocks the **Lv 3 Syndicate Particle Lance** (`+8 ATK`, `particle_beam`, `8%` nanites/shot). **Main Boss:** *Annealed Busbar Core*.
+* **UW2 Aquatis — Mini-Boss *Corsair-Quartermaster Vane* (Syndicate Pirate; Artifact: *Corsair Ceramic Buckler*):** Wears a Passivated Ceramic-Laminate Boarding Rig **only vulnerable to the Lv 3 Syndicate Particle Lance**. Behind Vane lies **Aquatis: Sunken Cold-Sink Vault** (`aquatis_annex`), gated by a **5-switch ON/OFF busbar combination** whose paper (`lore_aquatis_switch_slip`) is hidden **under the west `z=1` bridge in a back corner (`z=0`)** (hinted by roaming NPC *Line-Tech Dara* in Weir's Edge). Reward: **Lv 5 Basin-Quench Cleaver** (`+12 ATK`, `melee`). **Main Boss:** *Hostage Rig Transponder*.
+* **UW3 Magmasa — Mini-Boss *Kiln-Warden Korv* (Artifact: *Quenched Slag Manifold*):** Clad in Superheated Basalt-Slag Plating **only vulnerable to thermal-shock quenching from the Lv 5 Basin-Quench Cleaver**. Behind Korv lies **Magmasa: Slag-Forge Annex** (`magmasa_annex`), gated by a **5-valve Gen-2 kiln bleed console** whose sequence (`1:OFF, 2:ON, 3:ON, 4:OFF, 5:ON`) is known only by visiting the **hidden hermit at The Blind (`[A2]`)** in person. Reward: **Lv 7 Kiln-Forged Magnetic Railgun** (`+18 ATK`, `railgun`, `25%` expensive capacitor cell/shot). **Main Boss:** *Plume Annealing Stabilizer*.
+* **UW4 Quartis Depths — Mini-Boss *Warden-Subcommandant Sael* (Artifact: *Cleaved Quartis Crest*):** Encased in Laminated Raw Quartis **only vulnerable to hypersonic slugs from the Lv 7 Kiln-Forged Magnetic Railgun**. Behind Sael lies **Quartis: Crystal Seam Vault** (`quartis_annex`), requiring the **Annealed Heat-Sink Liner** + seam resonance damper to claim the **Lv 9 Annealed Quartis Edge** (`+22 ATK`, `melee`). **Main Boss:** *High-Purity Quartis Prism*.
+* **END Dead Drop — Mini-Boss *Relay Praetorian Halvek* (Artifact: *Praetorian Flux Coil*) & Scuttle-Charge Defusal:** Entering the Focal Core before disarming the Warlord's **Quench-Cascade Scuttle Charge** triggers instant lethal detonation. Players must enter **Dead Drop: Scuttle-Charge Sub-Array** (`dead_drop_annex`), defeat Halvek (whose Flux-Slip Deflector Rig is **only vulnerable to the Lv 9 Annealed Quartis Edge**), and flip the disarm interlock before confronting the **Syndicate Warlord** (*Lattice Astrometry Key*).
 
 ---
 

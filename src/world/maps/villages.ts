@@ -546,7 +546,21 @@ export function createWeirsEdgeVillageMap(): MapDefinition {
         facing: 'down',
         villageId: 'weirs_edge',
         dialogue:
-          'Dockmaster Maren: Pirates grabbed our crew out on the rig. Wet steel bites hard out there—stay high on the dry walks, and see Reyes indoors if you scrape up any basin ceramic.',
+          'Dockmaster Maren: Pirates grabbed our crew out on the rig. Their quartermaster Vane bolted ceramic busbar shields onto his chest—ordinary blades just spark off him. Rumor says the Syndicate hid a collimated beam carbine back in Stratoa\'s deeper annex.',
+      },
+      {
+        id: 'vil_weir_dara',
+        name: 'Line-Tech Dara',
+        role: 'npc',
+        interactionMode: 'modal',
+        tileX: 15,
+        tileY: 16,
+        z: 0,
+        facing: 'left',
+        patrolRadiusPx: 72,
+        speed: 25,
+        dialogue:
+          'Line-Tech Dara: I lost a paper with the five-switch vault combination on it somewhere inside Aquatis! Dropped it while ducking under a catwalk bridge into a back corner—too many switches to guess blind, so don\'t bother brute-forcing that console without my slip.',
       },
       {
         id: 'vil_weir_fuel',

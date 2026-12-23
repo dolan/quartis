@@ -8,6 +8,7 @@ export interface ShopOpenPayload {
   areaName: string;
   areaMobLevel: number;
   refuelCost: number;
+  railgunRechargeCost?: number;
   menu: FoodItemDef[];
 }
 
@@ -108,6 +109,29 @@ export class ShopModal {
           ? `REST & REFUEL • ${cost} G`
           : `NEED ${cost} G (HAVE ${p.gold} G)`;
 
+      const hasRailgun = p.ownedWeapons.some((w) => w.weaponKind === 'railgun');
+      const railCost = this.payload.railgunRechargeCost ?? 220;
+      const railFull = p.railgunCharge >= 100;
+      const canAffordRail = p.gold >= railCost;
+      const railSection = hasRailgun
+        ? `
+          <div class="shop-refuel-card" style="margin-top: 10px; border-color: #fb923c;">
+            <div class="shop-refuel-meta">
+              <div><strong>High-Voltage Railgun Capacitor Cell:</strong> <span class="shop-gold">${railCost} G</span> (expensive ordnance power unit)</div>
+              <div>Current Cell: <strong>${Math.round(p.railgunCharge)}%</strong> → <span class="shop-ok">100%</span> (4 shots per full cell)</div>
+            </div>
+            <button
+              type="button"
+              class="shop-refuel-btn"
+              id="shop-confirm-railgun"
+              ${railFull || !canAffordRail ? 'disabled' : ''}
+            >
+              ${railFull ? 'CAPACITOR CELL ALREADY FULL' : canAffordRail ? `RECHARGE RAILGUN CELL • ${railCost} G` : `NEED ${railCost} G (HAVE ${p.gold} G)`}
+            </button>
+          </div>
+        `
+        : '';
+
       bodyHtml = `
         <div class="shop-refuel-card">
           <div class="shop-refuel-meta">
@@ -128,6 +152,7 @@ export class ShopModal {
             ${btnLabel}
           </button>
         </div>
+        ${railSection}
       `;
     }
 
@@ -189,6 +214,29 @@ export class ShopModal {
       } else if (res.reason === 'insufficient_gold') {
         this.feedback = {
           text: `Not enough Ledger Scrip — staying here costs ${res.requiredGold} G.`,
+          tone: 'warn',
+        };
+      }
+      this.render();
+    });
+
+    this.rootEl.querySelector('#shop-confirm-railgun')?.addEventListener('click', () => {
+      if (!this.payload) return;
+      const railCost = this.payload.railgunRechargeCost ?? 220;
+      const res = this.engine.purchaseRailgunRecharge(railCost);
+      if (res.ok) {
+        this.feedback = {
+          text: `High-Voltage Railgun Capacitor recharged to 100% (-${res.cost} G).`,
+          tone: 'ok',
+        };
+      } else if (res.reason === 'already_full') {
+        this.feedback = {
+          text: 'Your Railgun Capacitor Cell is already at 100%.',
+          tone: 'warn',
+        };
+      } else if (res.reason === 'insufficient_gold') {
+        this.feedback = {
+          text: `Not enough Ledger Scrip — high-voltage recharge costs ${res.requiredGold} G.`,
           tone: 'warn',
         };
       }

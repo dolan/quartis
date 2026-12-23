@@ -12,6 +12,7 @@ import { getRecipesForVillage } from '../config/recipes.ts';
 import {
   getAreaMobLevel,
   getKitchenMenuForArea,
+  getRailgunRechargeCost,
   getRefuelStayCost,
 } from '../config/shops.ts';
 import type { ShopOpenPayload } from '../ui/ShopModal.ts';
@@ -25,6 +26,7 @@ import { Renderer } from '../render/Renderer.ts';
 import { preloadSpriteAssets } from '../render/SpriteAssets.ts';
 import {
   fireParticleBeam,
+  fireRailgun,
   launchBoomerang,
   startMeleeAttack,
   updateEnemies,
@@ -59,14 +61,17 @@ import {
   getEffectiveAttack,
   getEffectiveDefense,
   getTotalFoodCount,
+  payForRailgunRecharge,
   payForRefuelStay,
   rollEnemyDrops,
   selectOwnedWeapon,
+  toggleDungeonSwitch,
   triggerDungeonSwitch,
   tryPrintRecipe,
   tryUnlockDoor,
   type BuyFoodResult,
   type EatFoodResult,
+  type RailgunRechargeResult,
   type RefuelStayResult,
 } from '../systems/Progression.ts';
 import { ExplorationTracker } from '../systems/Exploration.ts';
@@ -167,10 +172,12 @@ export class GameEngine {
   private ambientSpawnTimerMs = 0;
   private nextAmbientEnemyId = 1;
   private lowNaniteToastCooldownMs = 0;
+  private deflectToastCooldownMs = 0;
   private lockedDoorToastCooldownMs = 0;
   private spinReadyPlayed = false;
   private latchedNpcId: string | null = null;
   private latchedReadableId: string | null = null;
+  private latchedSwitchKey: string | null = null;
   private readonly npcAutoTalkCooldowns = new Map<string, number>();
   private portalCooldownMs = 0;
   private spallationBlindAlpha = 0;
@@ -297,6 +304,22 @@ export class GameEngine {
         this.player.z,
         `RESTED! -${res.cost} G`,
         '#2dd4bf',
+      );
+    }
+    return res;
+  }
+
+  purchaseRailgunRecharge(cost: number): RailgunRechargeResult {
+    const res = payForRailgunRecharge(this.playerState, cost);
+    if (res.ok) {
+      this.sfx.play('shop_buy_refuel');
+      this.sfx.play('lattice_relay_ping');
+      this.spawnFloatingText(
+        this.player.x,
+        this.player.y,
+        this.player.z,
+        `RAILGUN 100%! -${res.cost} G`,
+        '#fb923c',
       );
     }
     return res;
@@ -478,6 +501,7 @@ export class GameEngine {
       knockbackVy: 0,
       boomerangCooldownMs: 0,
       beamCooldownMs: 0,
+      railgunCooldownMs: 0,
       spinChargeMs: 0,
       spinCooldownMs: 0,
       animTime: 0,
@@ -531,6 +555,9 @@ export class GameEngine {
           animTime: Math.random() * 4,
           isMiniBoss: es.isMiniBoss,
           weaponDrop: es.weaponDrop,
+          vulnerableWeaponIds: es.vulnerableWeaponIds,
+          immunityHint: es.immunityHint,
+          miniBossArtifact: es.miniBossArtifact,
         };
       });
 
@@ -991,6 +1018,9 @@ export class GameEngine {
     if (this.lowNaniteToastCooldownMs > 0) {
       this.lowNaniteToastCooldownMs = Math.max(0, this.lowNaniteToastCooldownMs - dtMs);
     }
+    if (this.deflectToastCooldownMs > 0) {
+      this.deflectToastCooldownMs = Math.max(0, this.deflectToastCooldownMs - dtMs);
+    }
 
     this.updatePlayer(inputState, dt, dtMs);
 
@@ -998,6 +1028,30 @@ export class GameEngine {
     if (this.portalCooldownMs <= 0 && !this.player.hop.active) {
       const portal = this.map.findPortalAt(this.player.x, this.player.y, this.player.z);
       if (portal) {
+        if (portal.lethalUnlessSwitchId) {
+          const checkDungeonId = portal.lethalDungeonId ?? this.map.data.dungeonId;
+          const disarmed = this.map.isSwitchTriggered(
+            portal.lethalUnlessSwitchId,
+            checkDungeonId,
+            this.dungeonState,
+          );
+          if (!disarmed) {
+            this.portalCooldownMs = 1500;
+            this.sfx.play('hazard_quench_spike');
+            this.sfx.play('player_defeat');
+            this.playerState.stats.hp = 0;
+            this.spawnFloatingText(this.player.x, this.player.y, this.player.z, 'SCUTTLE DETONATION!', '#ef4444');
+            this.pushToast(
+              'FATAL: Scuttle Charge Detonated!',
+              portal.lethalReason ??
+                'You breached the armed Focal Core before disarming the Scuttle Charge in the Sub-Array!',
+              '#ef4444',
+              5600,
+            );
+            this.respawnPlayer();
+            return;
+          }
+        }
         if (portal.requiredKeyTool && !this.playerState.keyTools.includes(portal.requiredKeyTool)) {
           this.portalCooldownMs = 1500;
           this.sfx.play('door_locked');
@@ -1066,6 +1120,14 @@ export class GameEngine {
       },
       onEnemyKilled: (enemy) => {
         this.handleEnemyKilled(enemy);
+      },
+      onEnemyDeflected: (enemy, hint) => {
+        this.sfx.play('door_locked');
+        this.spawnFloatingText(enemy.x, enemy.y - 6, enemy.z, 'DEFLECTED!', '#f59e0b');
+        if (hint && this.deflectToastCooldownMs <= 0) {
+          this.deflectToastCooldownMs = 2800;
+          this.pushToast(`${enemy.name}: Armor Held`, hint, '#f59e0b', 3800);
+        }
       },
       onPlayerDamaged: (damage, damageKind) => {
         if (damageKind === 'beam') {
@@ -1146,6 +1208,9 @@ export class GameEngine {
     }
     if (p.beamCooldownMs > 0) {
       p.beamCooldownMs = Math.max(0, p.beamCooldownMs - dtMs);
+    }
+    if (p.railgunCooldownMs > 0) {
+      p.railgunCooldownMs = Math.max(0, p.railgunCooldownMs - dtMs);
     }
     if (p.spinCooldownMs > 0) {
       p.spinCooldownMs = Math.max(0, p.spinCooldownMs - dtMs);
@@ -1238,7 +1303,27 @@ export class GameEngine {
 
     if (input.attackPressed) {
       const activeWeapon = this.playerState.equipment.weapon;
-      if (activeWeapon?.weaponKind === 'particle_beam') {
+      if (activeWeapon?.weaponKind === 'railgun') {
+        const res = fireRailgun(p, this.playerState, this.projectiles);
+        if (res === 'fired') {
+          this.sfx.play('particle_beam_fire');
+        } else if (res === 'insufficient_charge') {
+          this.sfx.play('low_nanites');
+          this.spawnFloatingText(p.x, p.y, p.z, 'CELL DEPLETED!', '#fb923c');
+          if (this.lowNaniteToastCooldownMs <= 0) {
+            this.lowNaniteToastCooldownMs = 2400;
+            this.pushToast(
+              'Railgun Capacitor Depleted',
+              'Pay for a High-Voltage Recharge at a Refuel Station or print a Capacitor Cell.',
+              '#fb923c',
+              3400,
+            );
+          }
+          if (startMeleeAttack(p)) {
+            this.sfx.play('melee_swing');
+          }
+        }
+      } else if (activeWeapon?.weaponKind === 'particle_beam') {
         const res = fireParticleBeam(p, this.playerState, this.projectiles);
         if (res === 'fired') {
           this.sfx.play('particle_beam_fire');
@@ -1336,6 +1421,22 @@ export class GameEngine {
               3200,
             );
           }
+        } else if (nearbyDoor.requiredSwitchCombo) {
+          if (input.interactPressed || this.lockedDoorToastCooldownMs <= 0) {
+            this.lockedDoorToastCooldownMs = 2200;
+            this.sfx.play('door_locked');
+            const combo = nearbyDoor.requiredSwitchCombo;
+            const prog = this.dungeonState[nearbyDoor.dungeonId];
+            const status = combo.switchIds
+              .map((id, i) => `${i + 1}:${prog?.triggeredSwitches.includes(id) ? 'ON' : 'OFF'}`)
+              .join(' ');
+            this.pushToast(
+              '5-Switch Combination Lock',
+              `${combo.hint ?? 'Set the 5 switches to the exact ON/OFF pattern.'} [${status}]`,
+              '#38bdf8',
+              3800,
+            );
+          }
         } else if (nearbyDoor.requiredSwitchId) {
           if (input.interactPressed || this.lockedDoorToastCooldownMs <= 0) {
             this.lockedDoorToastCooldownMs = 2200;
@@ -1376,10 +1477,41 @@ export class GameEngine {
       }
     }
 
-    // Industrial Breaker Switch activation (press E or walk directly over switch pad on mobile)
+    // Industrial Breaker Switch activation (supports both one-way breakers and toggleable combination switches)
     const nearbySwitch = this.map.findNearbySwitch(p.x, p.y, p.z);
-    if (
-      nearbySwitch &&
+    if (!nearbySwitch) {
+      this.latchedSwitchKey = null;
+    } else if (nearbySwitch.toggleable) {
+      const swKey = `${nearbySwitch.dungeonId}:${nearbySwitch.switchId}`;
+      const swCenter = this.map.tileCenter(nearbySwitch.tileX, nearbySwitch.tileY);
+      const steppingOn = Math.hypot(swCenter.x - p.x, swCenter.y - p.y) <= 13;
+      const shouldToggle =
+        input.interactPressed || (steppingOn && this.latchedSwitchKey !== swKey);
+      if (shouldToggle) {
+        this.latchedSwitchKey = swKey;
+        const isNowOn = toggleDungeonSwitch(
+          this.dungeonState,
+          nearbySwitch.dungeonId,
+          nearbySwitch.switchId,
+        );
+        this.sfx.play('breaker_switch');
+        this.spawnFloatingText(
+          swCenter.x,
+          swCenter.y,
+          nearbySwitch.z,
+          isNowOn ? 'ON' : 'OFF',
+          isNowOn ? '#4ade80' : '#fb923c',
+        );
+        this.activeMarquee = {
+          id: `marquee_${nextUiId++}`,
+          speaker: nearbySwitch.label,
+          text: `${nearbySwitch.label} set to ${isNowOn ? 'ON (CLOSED)' : 'OFF (OPEN)'}.`,
+          accentColor: isNowOn ? '#4ade80' : '#fb923c',
+          ageMs: 0,
+          lifetimeMs: 3200,
+        };
+      }
+    } else if (
       !this.map.isSwitchTriggered(nearbySwitch.switchId, nearbySwitch.dungeonId, this.dungeonState)
     ) {
       const swCenter = this.map.tileCenter(nearbySwitch.tileX, nearbySwitch.tileY);
@@ -1666,6 +1798,7 @@ export class GameEngine {
       case 'fuel_vendor': {
         const areaMobLevel = getAreaMobLevel(this.map.data, this.enemies);
         const refuelCost = getRefuelStayCost(this.map.data, this.enemies);
+        const railgunRechargeCost = getRailgunRechargeCost(this.map.data, this.enemies);
         if (this.onOpenShopCallback) {
           this.onOpenShopCallback({
             kind: 'refuel',
@@ -1674,6 +1807,7 @@ export class GameEngine {
             areaName: this.map.data.name,
             areaMobLevel,
             refuelCost,
+            railgunRechargeCost,
             menu: [],
           });
         } else {
@@ -1788,7 +1922,12 @@ export class GameEngine {
       const prog = ensureDungeonProgress(this.dungeonState, this.map.data.dungeonId);
       prog.miniBossDefeated = true;
       this.miniBossEngaged = false;
-      awardDungeonArtifact(this.dungeonState, this.map.data.dungeonId, 'Vanguard Emitter Core', false);
+      awardDungeonArtifact(
+        this.dungeonState,
+        this.map.data.dungeonId,
+        enemy.miniBossArtifact ?? 'Vanguard Emitter Core',
+        false,
+      );
 
       this.pushToast(
         `Mini-Boss Defeated: ${enemy.name}!`,

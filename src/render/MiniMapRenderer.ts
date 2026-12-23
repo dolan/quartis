@@ -331,6 +331,17 @@ export function getMiniTileColor(
         if (d.requiresMiniBossDefeated) {
           return prog?.miniBossDefeated ? grounds[z] : '#f59e0b';
         }
+        if (d.requiredSwitchCombo) {
+          const comboOpen = Boolean(
+            prog &&
+              d.requiredSwitchCombo.switchIds.every(
+                (swId, idx) =>
+                  prog.triggeredSwitches.includes(swId) ===
+                  Boolean(d.requiredSwitchCombo!.targetPattern[idx]),
+              ),
+          );
+          return comboOpen ? grounds[z] : '#38bdf8';
+        }
         const open = Boolean(
           prog &&
             (prog.openedDoors.includes(d.doorId) ||

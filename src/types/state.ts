@@ -1,4 +1,4 @@
-export type WeaponKind = 'melee' | 'particle_beam';
+export type WeaponKind = 'melee' | 'particle_beam' | 'railgun';
 
 export interface EquipmentItem {
   id: string;
@@ -7,6 +7,8 @@ export interface EquipmentItem {
   weaponKind?: WeaponKind;
   /** Nanite fuel consumed per shot for powered ranged weapons (e.g. Particle Beam). */
   naniteCost?: number;
+  /** High-voltage capacitor charge consumed per shot for Magnetic Railguns (0..100). */
+  railgunChargeCost?: number;
   minLevel: number; // Level-gated; no gear-leveling/upgrading
   attackBonus: number;
   defenseBonus: number;
@@ -43,6 +45,7 @@ export interface PlayerState {
   salvage: Record<string, number>; // Underworld salvage feedstocks for Matter Printers
   foodInventory: Record<string, number>; // Carryable Field Kitchen dishes for healing in battle
   naniteFuel: number; // Pressurized nanite canisters (0..100)
+  railgunCharge: number; // Expensive high-voltage railgun capacitor cell (0..100)
 }
 
 export interface DungeonProgress {

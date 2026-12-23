@@ -36,6 +36,11 @@ export const COMBAT_CONFIG = {
   particleBeamCooldownMs: 240,
   particleBeamDefaultNaniteCost: 8,
 
+  railgunSpeed: 640,
+  railgunMaxDistance: 320,
+  railgunCooldownMs: 420,
+  railgunDefaultChargeCost: 25,
+
   enemyAggroRangePx: 148,
   enemyAttackRangePx: 54,
   enemyTelegraphMs: 380,

@@ -143,6 +143,18 @@ export function getRefuelStayCost(
 }
 
 /**
+ * High-voltage Magnetic Railgun power unit recharge cost (intentionally expensive!).
+ * Scales from 180 G in early hubs up to 270 G in deep frontier outposts.
+ */
+export function getRailgunRechargeCost(
+  mapDef: Pick<MapDefinition, 'id' | 'theme'>,
+  enemies: readonly Pick<EnemyEntity, 'maxHp' | 'attack' | 'isMiniBoss'>[] = [],
+): number {
+  const areaMobLevel = getAreaMobLevel(mapDef, enemies);
+  return 170 + areaMobLevel * 10;
+}
+
+/**
  * Returns the Field Kitchen dishes stocked for a given area danger tier.
  */
 export function getKitchenMenuForArea(areaMobLevel: number): FoodItemDef[] {

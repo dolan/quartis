@@ -142,6 +142,62 @@ export const EN_LOCALE: LocaleDictionary = {
         'Haul it up to Dead Drop Ridge. Hold the pinhole open through the snow and heat till the star-map drops—then put everyone to bed.',
       ],
     },
+    lore_stratoa_annex_log: {
+      title: 'Syndicate Ordnance Transfer Slip',
+      subtitle: 'Stratoa Ordnance Annex',
+      pages: [
+        'Sealed the collimated Particle Lance behind the spallation bulkhead. Without a Spallation-Rated Visor from Locksmouth, the optical interlock stays blind.',
+        'Vane down in Aquatis welded ceramic busbar laminate over his boarding rig—blades bounce right off, so keep this beam carbine locked away from colonists.',
+      ],
+    },
+    lore_aquatis_switch_slip: {
+      title: 'Waterlogged Busbar Combination Slip',
+      subtitle: 'Found Under the Aquatis West Bridge',
+      pages: [
+        'Dara\'s hand-scrawled Cold-Sink Vault combination (Switches 1 through 5):\n\n1: ON (CLOSED)\n2: OFF (OPEN)\n3: ON (CLOSED)\n4: ON (CLOSED)\n5: OFF (OPEN)',
+        'Note at the bottom: "Don\'t drop this under the wet catwalk again—32 combinations is way too many to guess while the deck arcs."',
+      ],
+    },
+    lore_aquatis_annex_log: {
+      title: 'Cold-Sink Armory Manifest',
+      subtitle: 'Aquatis Sunken Cold-Sink Vault',
+      pages: [
+        'Stowed the cryo-channeled Basin-Quench Cleaver in the cold vault. Its supercooled edge shatters hot basalt-slag plating on contact.',
+        'If anyone heads north to Magmasa\'s kilns, Kiln-Warden Korv\'s slag jacket won\'t crack without rapid thermal-shock quenching.',
+      ],
+    },
+    lore_magmasa_annex_log: {
+      title: 'Prototype Railgun Test Ledger',
+      subtitle: 'Magmasa Slag-Forge Annex',
+      pages: [
+        'Kiln-Forged Magnetic Railgun prototype passed fracture trials. Its hypersonic slug cleaves laminated raw Quartis straight along the crystal planes—the only thing that breaks Warden Sael\'s armor in Quartis Depths.',
+        'Warning: The high-voltage capacitor cell drains 25% per shot and costs a fortune in Scrip (or a printed Capacitor Cell) to recharge. Make every slug count.',
+      ],
+    },
+    lore_quartis_annex_log: {
+      title: 'Crystal Seam Resonance Report',
+      subtitle: 'Quartis Crystal Seam Vault',
+      pages: [
+        'Annealed Quartis Edge finalized behind the heat-sink bulkhead. Unlike crude steel or stray beams, its diamagnetically tuned lattice slices cleanly through portable Flux-Slip Deflector Rigs.',
+        'The Warlord\'s Praetorian Halvek guards the Dead Drop sub-array with one of those deflectors—don\'t face him without this blade.',
+      ],
+    },
+    lore_dead_drop_forecourt_warn: {
+      title: 'Smuggled Relay Tech Warning',
+      subtitle: 'Dead Drop Forecourt',
+      pages: [
+        'DANGER — DO NOT BREACH THE FOCAL CORE STAIRS! The Warlord wired a Quench-Cascade Scuttle Charge to the upper blast threshold.',
+        'Stepping onto the Focal Core threshold before disarming it will detonate the charge instantly. Take the West Relay Ring hatch into the Sub-Array to disarm the interlock first.',
+      ],
+    },
+    lore_dead_drop_scuttle_warn: {
+      title: 'Scuttle-Charge Wiring Schematic',
+      subtitle: 'Dead Drop Scuttle-Charge Sub-Array',
+      pages: [
+        'Primary Scuttle Charge is live on the Focal Core threshold. Praetorian Halvek holds the approach gate with a Flux-Slip Deflector Rig.',
+        'Defeat Halvek using the Level 9 Annealed Quartis Edge, climb to the upper disarm deck, and throw the Scuttle-Charge Disarm switch before confronting the Warlord.',
+      ],
+    },
     // Environmental Road Signs (read on location; do NOT archive in inventory)
     sign_charterdown_crossroads: {
       title: 'Weathered Milepost',

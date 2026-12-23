@@ -66,6 +66,8 @@ export function createDeadDropMap(): MapDefinition {
   // =========================================================================
   buildPlateau(z0, z1, 4, 12, 18, 29, true);
   placeStairs(z0, z1, 10, 30, 12, 30, 0, 1, 'up');
+  // Sub-Array hatch on West Relay Ring leading to the Scuttle-Charge Defusal Wing
+  placePortalTiles(z1, 6, 13, 2, 1, 0);
   placeSwitch(
     z1,
     8,
@@ -101,9 +103,12 @@ export function createDeadDropMap(): MapDefinition {
 
   // =========================================================================
   // LATTICE RELAY FOCAL CORE (z = 2): x = 20..35, y = 3..9
+  // Guarded by an ARMED SCUTTLE CHARGE at threshold (27..28, 11, z = 1):
+  // Entering before disarming `dd_scuttle_disarm` in the West Sub-Array triggers a lethal detonation!
   // =========================================================================
   buildPlateau(z1, z2, 20, 3, 35, 9, true);
   placeStairs(z1, z2, 27, 10, 28, 10, 1, 2, 'up');
+  placePortalTiles(z1, 27, 11, 2, 1, 0);
   fillRect(z2, 23, 4, 32, 7, () => ({ kind: 'accent', variant: 1 }));
   z2[9][21] = { kind: 'ledge', ledge: { dropDir: 'down', dropDistanceTiles: 2 } };
   z2[9][34] = { kind: 'ledge', ledge: { dropDir: 'down', dropDistanceTiles: 2 } };
@@ -132,6 +137,49 @@ export function createDeadDropMap(): MapDefinition {
         targetZ: 2,
         targetFacing: 'down',
         label: 'Descend to Dead Drop Ridge [A7]',
+      },
+      {
+        id: 'dead_drop_to_annex',
+        tileX: 6,
+        tileY: 13,
+        width: 2,
+        height: 1,
+        z: 1,
+        targetMapId: 'dead_drop_annex',
+        targetTileX: 16,
+        targetTileY: 22,
+        targetZ: 0,
+        targetFacing: 'up',
+        label: 'Enter Scuttle-Charge Sub-Array',
+      },
+      {
+        id: 'dead_drop_focal_breach',
+        tileX: 27,
+        tileY: 11,
+        width: 2,
+        height: 1,
+        z: 1,
+        targetMapId: 'dead_drop',
+        targetTileX: 27,
+        targetTileY: 8,
+        targetZ: 2,
+        targetFacing: 'up',
+        label: 'Breach Lattice Focal Core',
+        lethalUnlessSwitchId: 'dd_scuttle_disarm',
+        lethalDungeonId: DEAD_DROP_DUNGEON_ID,
+        lethalReason:
+          'Warlord Scuttle Charge detonated on the Focal Core threshold! Enter the West Sub-Array to defeat Halvek and disarm it first.',
+      },
+    ],
+    readables: [
+      {
+        id: 'read_dead_drop_forecourt_warn',
+        loreId: 'lore_dead_drop_forecourt_warn',
+        kind: 'note',
+        tileX: 25,
+        tileY: 34,
+        z: 0,
+        storesInInventory: true,
       },
     ],
     npcs: [
@@ -176,9 +224,9 @@ export function createDeadDropMap(): MapDefinition {
     ],
     zoneLabels: [
       { text: 'FINAL CONTAINMENT BULKHEAD', subtext: 'Requires Aperture-Grade Housing', tileX: 27.5, tileY: 33.4, z: 0 },
-      { text: 'WEST BUSBAR BREAKER', subtext: 'Calms East Ring (z=1)', tileX: 11, tileY: 13.4, z: 1 },
+      { text: 'WEST SUB-ARRAY', subtext: 'Disarm Scuttle Charge Here! (z=1)', tileX: 8, tileY: 11.4, z: 1 },
       { text: 'EAST RING KEY', subtext: 'Focal Gate Key (z=1)', tileX: 44, tileY: 13.4, z: 1 },
-      { text: 'LATTICE FOCAL CORE', subtext: 'Warlord & Relay Console (z=2)', tileX: 27.5, tileY: 2.3, z: 2 },
+      { text: 'LATTICE FOCAL CORE', subtext: 'ARMED BOMB! Disarm West First (z=2)', tileX: 27.5, tileY: 2.3, z: 2 },
     ],
   };
 }

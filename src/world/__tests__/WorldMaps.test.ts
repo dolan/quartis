@@ -20,8 +20,8 @@ const UNDERWORLD_IDS = new Set([
 ]);
 
 describe('Terresla 8x6 Open World, Villages, Interiors & Expanded Dungeons', () => {
-  it('validates every one of the 67 maps has valid walkable spawns, enemies, keys, salvage, chests, and NPCs', () => {
-    expect(WORLD_MAPS.length).toBe(67);
+  it('validates every one of the 72 maps has valid walkable spawns, enemies, keys, salvage, chests, and NPCs', () => {
+    expect(WORLD_MAPS.length).toBe(72);
 
     for (const entry of WORLD_MAPS) {
       const def = entry.create();
@@ -160,7 +160,7 @@ describe('Terresla 8x6 Open World, Villages, Interiors & Expanded Dungeons', () 
         }
       }
     }
-    expect(visited.size).toBe(66);
+    expect(visited.size).toBe(71);
   });
 
   it('verifies all 5 expanded dungeons are large multi-chamber maps with Failure Modes, breaker switches, and scoped keys', () => {

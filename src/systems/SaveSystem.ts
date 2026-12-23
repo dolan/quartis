@@ -8,19 +8,29 @@ export const HOME_RESPAWN_MAP_ID = 'int_player_quarters';
 
 export const DUNGEON_MAP_IDS = new Set<string>([
   'stratoa',
+  'stratoa_annex',
   'aquatis',
+  'aquatis_annex',
   'magmasa',
+  'magmasa_annex',
   'quartis_depths',
+  'quartis_annex',
   'dead_drop',
+  'dead_drop_annex',
   'quartis_m1_courtyard',
 ]);
 
 const DUNGEON_ENTRANCE_LABELS: Record<string, string> = {
   stratoa: 'Stratoa Entrance',
+  stratoa_annex: 'Stratoa Ordnance Annex Entrance',
   aquatis: 'Aquatis Entrance',
+  aquatis_annex: 'Aquatis Cold-Sink Vault Entrance',
   magmasa: 'Magmasa Entrance',
+  magmasa_annex: 'Magmasa Slag-Forge Annex Entrance',
   quartis_depths: 'Quartis Depths Entrance',
+  quartis_annex: 'Quartis Crystal Seam Vault Entrance',
   dead_drop: 'Dead Drop Entrance',
+  dead_drop_annex: 'Dead Drop Scuttle-Charge Sub-Array Entrance',
   quartis_m1_courtyard: 'Test Courtyard Entrance',
 };
 
@@ -130,6 +140,9 @@ function sanitizePlayerState(raw: PlayerState): PlayerState {
   }
   if (!cloned.foodInventory || typeof cloned.foodInventory !== 'object') {
     cloned.foodInventory = {};
+  }
+  if (typeof cloned.railgunCharge !== 'number' || Number.isNaN(cloned.railgunCharge)) {
+    cloned.railgunCharge = 100;
   }
   if (cloned.stats.hp <= 0) {
     cloned.stats.hp = Math.max(1, cloned.stats.maxHp);

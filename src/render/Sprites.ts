@@ -696,6 +696,25 @@ export function drawProjectileSprite(
   const px = Math.round(proj.x);
   const py = Math.round(proj.y);
 
+  if (proj.kind === 'railgun_slug') {
+    ctx.save();
+    ctx.translate(px, py - 2);
+    ctx.rotate(proj.spinAngle);
+
+    // Hypersonic magnetic slug: trailing amber-orange plasma wake + tungsten-white core
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.45)';
+    ctx.fillRect(-26, -3.5, 30, 7);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(-18, -2, 22, 4);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(-6, -1.5, 13, 3);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(3, -1.5, 5, 3);
+
+    ctx.restore();
+    return;
+  }
+
   if (proj.kind === 'particle_beam') {
     ctx.save();
     ctx.translate(px, py - 2);

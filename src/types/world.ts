@@ -62,11 +62,19 @@ export interface LedgeMeta {
   dropDistanceTiles: number;
 }
 
+export interface SwitchComboRequirement {
+  switchIds: string[];
+  targetPattern: boolean[];
+  hint?: string;
+}
+
 export interface DoorMeta {
   doorId: string;
   dungeonId: string;
   /** Optional switch ID that opens this bulkhead instead of consuming a key. */
   requiredSwitchId?: string;
+  /** Optional multi-switch ON/OFF combination that unseals this bulkhead. */
+  requiredSwitchCombo?: SwitchComboRequirement;
   /** Optional permanent PlayerState.keyTools progression item required to pass (never consumed). */
   requiredKeyTool?: string;
   /** Human-readable name of requiredKeyTool for player-facing prompts. */
@@ -79,6 +87,8 @@ export interface SwitchMeta {
   switchId: string;
   dungeonId: string;
   label: string;
+  /** If true, interacting flips the switch between ON and OFF (used for combination puzzles). */
+  toggleable?: boolean;
 }
 
 export interface TileCell {
@@ -110,6 +120,12 @@ export interface PortalDef {
   preserveAxis?: 'x' | 'y';
   /** Optional permanent keyTool required to traverse (e.g. Aperture-Grade Housing). */
   requiredKeyTool?: string;
+  /** If set, entering this portal before the named dungeon switch is triggered triggers a lethal hazard (e.g. Dead Drop scuttle charge). */
+  lethalUnlessSwitchId?: string;
+  /** Dungeon ID whose triggeredSwitches is checked for `lethalUnlessSwitchId`. */
+  lethalDungeonId?: string;
+  /** Diegetic message shown if the player triggers the lethal portal trap. */
+  lethalReason?: string;
 }
 
 export type NpcRole = 'fuel_vendor' | 'field_kitchen' | 'matter_printer' | 'npc' | 'relay_console';
@@ -211,6 +227,12 @@ export interface EnemySpawn {
   isMiniBoss?: boolean;
   /** Optional guaranteed weapon/equipment drop upon defeat (e.g. Level 3 Particle Beam). */
   weaponDrop?: import('./state.ts').EquipmentItem;
+  /** If non-empty, only attacks made with one of these weapon IDs can damage this enemy. */
+  vulnerableWeaponIds?: string[];
+  /** Diegetic hint shown when attacks bounce off this enemy's armor/shielding. */
+  immunityHint?: string;
+  /** Area artifact name awarded upon defeating this mini-boss. */
+  miniBossArtifact?: string;
 }
 
 export interface AmbientSpawnConfig {

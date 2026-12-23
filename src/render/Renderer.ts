@@ -1155,6 +1155,7 @@ export class Renderer {
             cell.door.requiredKeyTool,
             playerKeyTools,
             cell.door.requiresMiniBossDefeated,
+            cell.door.requiredSwitchCombo,
           );
 
         if (isOpen) {

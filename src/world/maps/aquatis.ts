@@ -1,3 +1,4 @@
+import { SYNDICATE_PARTICLE_BEAM } from '../../systems/Progression.ts';
 import type { MapDefinition } from '../../types/world.ts';
 import {
   addPerimeterWalls,
@@ -33,6 +34,12 @@ export function createAquatisMap(): MapDefinition {
   // West Entry Dock (z = 0): x = 1..11, y = 16..27
   fillRect(z0, 1, 16, 11, 27, (x, y) => ({ kind: 'ground', variant: (x + y) % 3 }));
   placePortalTiles(z0, 1, 20, 1, 2, 0);
+
+  // Hidden low-tide under-bridge causeway (z = 0): runs east from Entry Dock, then NORTH
+  // directly UNDER the z = 1 west overpass bridge (x = 19..25, y = 8..10) into a tucked back corner!
+  fillRect(z0, 12, 17, 23, 18, () => ({ kind: 'ground', variant: 1 }));
+  fillRect(z0, 21, 3, 23, 17, () => ({ kind: 'ground', variant: 2 }));
+  fillRect(z0, 20, 2, 24, 5, () => ({ kind: 'accent', variant: 1 }));
 
   // Southern Wet-Busbar Spillway Causeway (z = 0): dielectric arcing until isolated by `aq_isolate_sw`!
   fillRect(z0, 11, 31, 44, 34, () => ({ kind: 'accent', variant: 0 }));
@@ -90,6 +97,25 @@ export function createAquatisMap(): MapDefinition {
     door: { doorId: 'aquatis_rig_door', dungeonId: AQUATIS_DUNGEON_ID },
   };
 
+  // Mini-Boss Forward Gate sealing the Sunken Cold-Sink Vault hatch (x = 53..56, y = 17..22)
+  // until Pirate Mini-Boss Corsair-Quartermaster Vane is defeated with the Lv 3 Particle Lance!
+  for (let y = 17; y <= 22; y++) {
+    z1[y][53] = { kind: 'wall' };
+  }
+  for (let x = 53; x <= 56; x++) {
+    z1[17][x] = { kind: 'wall' };
+    z1[22][x] = { kind: 'wall' };
+  }
+  z1[19][53] = {
+    kind: 'door',
+    door: {
+      doorId: 'aquatis_miniboss_gate',
+      dungeonId: AQUATIS_DUNGEON_ID,
+      requiresMiniBossDefeated: true,
+    },
+  };
+  placePortalTiles(z1, 55, 19, 1, 2, 0);
+
   // Hostage Rig Upper Command Deck (z = 2): x = 47..55, y = 3..9
   fillRect(z0, 47, 3, 55, 9, () => ({ kind: 'wall' }));
   buildPlateau(z1, z2, 47, 3, 55, 9, true);
@@ -119,6 +145,32 @@ export function createAquatisMap(): MapDefinition {
         targetZ: 0,
         targetFacing: 'left',
         label: "Return to Weir's Edge Docks",
+      },
+      {
+        id: 'aquatis_to_annex',
+        tileX: 55,
+        tileY: 19,
+        width: 1,
+        height: 2,
+        z: 1,
+        targetMapId: 'aquatis_annex',
+        targetTileX: 3,
+        targetTileY: 11,
+        targetZ: 0,
+        targetFacing: 'right',
+        label: 'Enter Sunken Cold-Sink Vault',
+      },
+    ],
+    readables: [
+      // Lost combination paper tucked in the back corner UNDER the z = 1 west overpass bridge!
+      {
+        id: 'read_aquatis_switch_slip',
+        loreId: 'lore_aquatis_switch_slip',
+        kind: 'note',
+        tileX: 22,
+        tileY: 3,
+        z: 0,
+        storesInInventory: true,
       },
     ],
     npcs: [
@@ -150,6 +202,26 @@ export function createAquatisMap(): MapDefinition {
       { id: 'aq_e5', name: 'Decoy Lookout', archetype: 'pirate', tileX: 30, tileY: 23, z: 1, patrolRadiusPx: 54, hp: 32, attack: 8, xpReward: 30 },
       { id: 'aq_e6', name: 'Boarding Chief', archetype: 'pirate', tileX: 50, tileY: 19, z: 1, patrolRadiusPx: 64, hp: 40, attack: 10, xpReward: 38 },
       { id: 'aq_e7', name: 'Rig Sniper', archetype: 'pirate', tileX: 44, tileY: 18, z: 1, patrolRadiusPx: 46, hp: 34, attack: 9, xpReward: 32 },
+      // AQUATIS MINI-BOSS: Pirate Corsair-Quartermaster Vane — Ceramic-Laminate Rig only vulnerable to Lv 3 Particle Lance!
+      {
+        id: 'aq_miniboss_vane',
+        name: 'Corsair-Quartermaster Vane',
+        archetype: 'pirate',
+        tileX: 49,
+        tileY: 21,
+        z: 1,
+        patrolRadiusPx: 46,
+        hp: 95,
+        attack: 13,
+        defense: 3,
+        speed: 70,
+        xpReward: 110,
+        isMiniBoss: true,
+        vulnerableWeaponIds: [SYNDICATE_PARTICLE_BEAM.id],
+        immunityHint:
+          'Passivated Ceramic-Laminate Rig shrugs off blades — needs the Lv 3 Syndicate Particle Lance (hidden in Stratoa Ordnance Annex)!',
+        miniBossArtifact: 'Corsair Ceramic Buckler',
+      },
     ],
     keySpawns: [
       { id: 'aquatis_key_01', dungeonId: AQUATIS_DUNGEON_ID, tileX: 30, tileY: 24, z: 1 },

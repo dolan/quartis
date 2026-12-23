@@ -1,3 +1,4 @@
+import { MAGNETIC_SLUG_RAILGUN } from '../../systems/Progression.ts';
 import type { MapDefinition } from '../../types/world.ts';
 import {
   addPerimeterWalls,
@@ -100,6 +101,23 @@ export function createQuartisDepthsMap(): MapDefinition {
     kind: 'door',
     door: { doorId: 'quartis_vault_door', dungeonId: QUARTIS_DUNGEON_ID },
   };
+  // Mini-Boss Gate sealing the Crystal Seam Vault annex hatch (x = 52..56, y = 19..24)
+  for (let y = 19; y <= 24; y++) {
+    z1[y][52] = { kind: 'wall' };
+  }
+  for (let x = 52; x <= 56; x++) {
+    z1[19][x] = { kind: 'wall' };
+    z1[24][x] = { kind: 'wall' };
+  }
+  z1[21][52] = {
+    kind: 'door',
+    door: {
+      doorId: 'quartis_miniboss_gate',
+      dungeonId: QUARTIS_DUNGEON_ID,
+      requiresMiniBossDefeated: true,
+    },
+  };
+  placePortalTiles(z1, 55, 21, 1, 2, 0);
   for (const lx of [46, 47, 48]) {
     z1[32][lx] = { kind: 'ledge', ledge: { dropDir: 'down', dropDistanceTiles: 2 } };
   }
@@ -137,6 +155,20 @@ export function createQuartisDepthsMap(): MapDefinition {
         targetFacing: 'left',
         label: 'Return to Karstwatch Outpost [F6]',
       },
+      {
+        id: 'quartis_to_annex',
+        tileX: 55,
+        tileY: 21,
+        width: 1,
+        height: 2,
+        z: 1,
+        targetMapId: 'quartis_annex',
+        targetTileX: 3,
+        targetTileY: 11,
+        targetZ: 0,
+        targetFacing: 'right',
+        label: 'Enter Quartis Crystal Seam Vault',
+      },
     ],
     hazards: [
       { id: 'q_flux_1', kind: 'flux_slip', tileX: 29, tileY: 29, width: 7, height: 5, z: 0, pullX: 60, pullY: 0 },
@@ -156,6 +188,26 @@ export function createQuartisDepthsMap(): MapDefinition {
       { id: 'q_e4', name: 'Bridge Warden', archetype: 'karst_sentinel', tileX: 32, tileY: 16, z: 1, patrolRadiusPx: 64, hp: 68, attack: 17, defense: 3, speed: 70, xpReward: 64 },
       { id: 'q_e5', name: 'Extraction Commander', archetype: 'karst_sentinel', tileX: 49, tileY: 23, z: 1, patrolRadiusPx: 68, hp: 74, attack: 18, defense: 4, speed: 70, xpReward: 72 },
       { id: 'q_e6', name: 'Vault Guardian', archetype: 'karst_sentinel', tileX: 48, tileY: 6, z: 2, patrolRadiusPx: 54, hp: 82, attack: 19, defense: 4, speed: 72, xpReward: 82 },
+      // QUARTIS MINI-BOSS: Warden-Subcommandant Sael — Laminated Raw Quartis Armor only vulnerable to Lv 7 Magnetic Slug Railgun!
+      {
+        id: 'q_miniboss_sael',
+        name: 'Warden-Subcommandant Sael',
+        archetype: 'karst_sentinel',
+        tileX: 47,
+        tileY: 21,
+        z: 1,
+        patrolRadiusPx: 46,
+        hp: 145,
+        attack: 21,
+        defense: 5,
+        speed: 72,
+        xpReward: 180,
+        isMiniBoss: true,
+        vulnerableWeaponIds: [MAGNETIC_SLUG_RAILGUN.id],
+        immunityHint:
+          'Laminated Raw Quartis refracts beams & blunts steel — needs a hypersonic slug from the Lv 7 Kiln-Forged Magnetic Railgun (Magmasa Slag-Forge Annex)!',
+        miniBossArtifact: 'Cleaved Quartis Crest',
+      },
     ],
     keySpawns: [
       { id: 'quartis_key_01', dungeonId: QUARTIS_DUNGEON_ID, tileX: 32, tileY: 8, z: 0 },
@@ -165,23 +217,7 @@ export function createQuartisDepthsMap(): MapDefinition {
       { id: 'salv_feedstock', salvageId: 'refined_feedstock', name: 'Refined Feedstock', tileX: 22, tileY: 13, z: 1, amount: 1 },
     ],
     chestSpawns: [
-      {
-        id: 'chest_quartis_blade',
-        tileX: 44,
-        tileY: 5,
-        z: 2,
-        reward: {
-          kind: 'equipment',
-          item: {
-            id: 'annealed_quartis_edge',
-            name: 'Annealed Quartis Edge',
-            slot: 'weapon',
-            minLevel: 2,
-            attackBonus: 7,
-            defenseBonus: 0,
-          },
-        },
-      },
+      { id: 'chest_quartis_meteors', tileX: 44, tileY: 5, z: 2, reward: { kind: 'meteor', amount: 2 } },
       { id: 'chest_quartis_orbs', tileX: 53, tileY: 5, z: 2, reward: { kind: 'astralOrb', amount: 2 } },
     ],
     zoneLabels: [

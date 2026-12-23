@@ -24,8 +24,9 @@ export const STARTER_UTILITY_BLADE: EquipmentItem = {
 };
 
 /**
- * Level 3 Particle Beam weapon dropped by the Stratoa Mini-Boss Syndicate Soldier.
+ * Level 3 Particle Beam weapon hidden in Stratoa: Ordnance Annex behind Voss's gate.
  * Consumes pressurized nanite fuel per collimated shot (INV-PHYS-02).
+ * Pierces Passivated Ceramic-Laminate armor (Aquatis Mini-Boss Vane).
  */
 export const SYNDICATE_PARTICLE_BEAM: EquipmentItem = {
   id: 'syndicate_particle_beam',
@@ -36,7 +37,58 @@ export const SYNDICATE_PARTICLE_BEAM: EquipmentItem = {
   minLevel: 3,
   attackBonus: 8,
   defenseBonus: 0,
-  description: 'Level 3 collimated particle beam carbine. Consumes 8% nanite fuel per discharge.',
+  description:
+    'Level 3 collimated particle beam carbine. Consumes 8% nanite fuel per shot; burns through ceramic-laminate rigs.',
+};
+
+/**
+ * Level 5 Cryo-Cooled Melee Cleaver hidden in Aquatis: Sunken Cold-Sink Vault behind Vane's gate.
+ * Triggers thermal-shock spallation against Superheated Basalt-Slag armor (Magmasa Mini-Boss Korv).
+ */
+export const BASIN_QUENCH_CLEAVER: EquipmentItem = {
+  id: 'basin_quench_cleaver',
+  name: 'Basin-Quench Cleaver',
+  slot: 'weapon',
+  weaponKind: 'melee',
+  minLevel: 5,
+  attackBonus: 12,
+  defenseBonus: 0,
+  description:
+    'Level 5 cryo-coolant channel blade. Zero fuel draw; induces thermal-shock spallation in superheated slag plating.',
+};
+
+/**
+ * Level 7 Magnetic Slug Railgun hidden in Magmasa: Slag-Forge Annex behind Korv's gate.
+ * Draws 25% of its expensive high-voltage capacitor cell per hypersonic slug.
+ * Shatters Laminated Raw Quartis armor along its cleavage planes (Quartis Depths Mini-Boss Sael).
+ */
+export const MAGNETIC_SLUG_RAILGUN: EquipmentItem = {
+  id: 'magnetic_slug_railgun',
+  name: 'Kiln-Forged Magnetic Railgun',
+  slot: 'weapon',
+  weaponKind: 'railgun',
+  railgunChargeCost: 25,
+  minLevel: 7,
+  attackBonus: 18,
+  defenseBonus: 0,
+  description:
+    'Level 7 electromagnetic slug launcher. Consumes 25% expensive capacitor charge per shot; shatters laminated Quartis armor.',
+};
+
+/**
+ * Level 9 Diamagnetically Tuned Melee Blade hidden in Quartis: Crystal Seam Vault behind Sael's gate.
+ * Cuts cleanly through portable Flux-Slip Deflector Rigs (Dead Drop Mini-Boss Halvek).
+ */
+export const ANNEALED_QUARTIS_EDGE: EquipmentItem = {
+  id: 'annealed_quartis_edge',
+  name: 'Annealed Quartis Edge',
+  slot: 'weapon',
+  weaponKind: 'melee',
+  minLevel: 9,
+  attackBonus: 22,
+  defenseBonus: 0,
+  description:
+    'Level 9 annealed Quartis resonance blade. Zero fuel draw; bypasses high-gradient flux-slip deflector rigs.',
 };
 
 export function createInitialPlayerState(avatar: 'male' | 'female' = 'male'): PlayerState {
@@ -71,11 +123,18 @@ export function createInitialPlayerState(avatar: 'male' | 'female' = 'male'): Pl
     salvage: {},
     foodInventory: {},
     naniteFuel: 50,
+    railgunCharge: 100,
   };
 }
 
+/**
+ * Logarithmic level progression curve (exponential XP-per-level):
+ * Lv 1->2: 60, Lv 2->3: 105, Lv 4->5: 322, Lv 6->7: 985, Lv 8->9: 3017, Lv 9->10: 5280 (~12,240 cumulative).
+ * Encourages broad overworld exploration and dungeon runs rather than quick grinding.
+ */
 export function xpForLevel(targetLevel: number): number {
-  return Math.round(35 * Math.pow(targetLevel - 1, 1.35));
+  if (targetLevel <= 1) return 0;
+  return Math.round(60 * Math.pow(1.75, targetLevel - 2));
 }
 
 export function getEffectiveAttack(player: PlayerState): number {
@@ -241,6 +300,25 @@ export function triggerDungeonSwitch(
   return true;
 }
 
+/**
+ * Flips a toggleable combination switch ON or OFF in `DungeonProgress.triggeredSwitches`.
+ * Returns `true` if the switch is now ON, `false` if now OFF.
+ */
+export function toggleDungeonSwitch(
+  dungeonState: DungeonLocalState,
+  dungeonId: string,
+  switchId: string,
+): boolean {
+  const progress = ensureDungeonProgress(dungeonState, dungeonId);
+  const idx = progress.triggeredSwitches.indexOf(switchId);
+  if (idx >= 0) {
+    progress.triggeredSwitches.splice(idx, 1);
+    return false;
+  }
+  progress.triggeredSwitches.push(switchId);
+  return true;
+}
+
 export function awardDungeonArtifact(
   dungeonState: DungeonLocalState,
   dungeonId: string,
@@ -297,6 +375,8 @@ export function tryPrintRecipe(player: PlayerState, recipe: MatterPrinterRecipe)
   player.salvage[recipe.salvageId] -= recipe.salvageAmount;
   if (recipe.isPermanentUnlock) {
     player.keyTools.push(recipe.id);
+  } else if (recipe.refillsRailgunCharge) {
+    player.railgunCharge = 100;
   } else {
     player.naniteFuel = Math.min(100, player.naniteFuel + 40);
   }
@@ -471,4 +551,25 @@ export function payForRefuelStay(player: PlayerState, cost: number): RefuelStayR
   player.stats.hp = player.stats.maxHp;
   player.naniteFuel = 100;
   return { ok: true, cost, hpRestored: hpMissing, fuelRestored: fuelMissing };
+}
+
+export type RailgunRechargeResult =
+  | { ok: true; cost: number; chargeRestored: number }
+  | { ok: false; reason: 'insufficient_gold' | 'already_full'; requiredGold?: number };
+
+/**
+ * Pays a steep Ledger Scrip fee to recharge the Magnetic Railgun's high-voltage power unit to 100%.
+ * Intentionally separate from cheap bunk/nanite refuels.
+ */
+export function payForRailgunRecharge(player: PlayerState, cost: number): RailgunRechargeResult {
+  const missing = Math.max(0, 100 - player.railgunCharge);
+  if (missing <= 0) {
+    return { ok: false, reason: 'already_full' };
+  }
+  if (player.gold < cost) {
+    return { ok: false, reason: 'insufficient_gold', requiredGold: cost };
+  }
+  player.gold -= cost;
+  player.railgunCharge = 100;
+  return { ok: true, cost, chargeRestored: missing };
 }

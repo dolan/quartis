@@ -428,10 +428,16 @@ export class HudRenderer {
 
     const atk = getEffectiveAttack(playerState);
     const def = getEffectiveDefense(playerState);
-    const wpn = playerState.equipment.weapon ? ` [${playerState.equipment.weapon.name}]` : '';
+    const activeWpn = playerState.equipment.weapon;
+    const wpnTag =
+      activeWpn?.weaponKind === 'railgun'
+        ? ` [CELL ${Math.round(playerState.railgunCharge)}%]`
+        : activeWpn
+          ? ` [${activeWpn.name}]`
+          : '';
     ctx.font = '10px ui-monospace, monospace';
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillText(`ATK ${atk}  DEF ${def}  XP ${playerState.xp}/${playerState.xpToNext}${wpn}`, barX, y + 63);
+    ctx.fillText(`ATK ${atk}  DEF ${def}  XP ${playerState.xp}/${playerState.xpToNext}${wpnTag}`, barX, y + 63);
 
     ctx.fillStyle = '#facc15';
     ctx.fillText(`G:${playerState.gold}`, barX, y + 80);
