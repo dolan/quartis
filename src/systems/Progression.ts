@@ -1,5 +1,6 @@
 import { DEFAULT_DROP_TABLE, type DropTableConfig } from '../config/game.ts';
 import type { MatterPrinterRecipe } from '../config/recipes.ts';
+import { getFoodItemById, type FoodItemDef } from '../config/shops.ts';
 import type { DropEntity } from '../types/entities.ts';
 import type {
   DungeonLocalState,
@@ -68,6 +69,7 @@ export function createInitialPlayerState(avatar: 'male' | 'female' = 'male'): Pl
     readLoreIds: [],
     sunStoneFragments: 0,
     salvage: {},
+    foodInventory: {},
     naniteFuel: 50,
   };
 }
@@ -365,4 +367,108 @@ export function rollEnemyDrops(
   }
 
   return drops;
+}
+
+export type BuyFoodResult =
+  | { ok: true; item: FoodItemDef; cost: number; newQty: number }
+  | { ok: false; reason: 'unknown_item' | 'insufficient_gold'; requiredGold?: number };
+
+export function buyFoodItem(player: PlayerState, foodId: string, quantity = 1): BuyFoodResult {
+  const item = getFoodItemById(foodId);
+  if (!item || quantity <= 0) {
+    return { ok: false, reason: 'unknown_item' };
+  }
+  const cost = item.price * quantity;
+  if (player.gold < cost) {
+    return { ok: false, reason: 'insufficient_gold', requiredGold: cost };
+  }
+  player.gold -= cost;
+  const nextQty = (player.foodInventory[foodId] ?? 0) + quantity;
+  player.foodInventory[foodId] = nextQty;
+  return { ok: true, item, cost, newQty: nextQty };
+}
+
+export type EatFoodResult =
+  | { ok: true; item: FoodItemDef; healedAmount: number; remainingQty: number }
+  | { ok: false; reason: 'unknown_item' | 'not_owned' | 'full_hp' };
+
+export function eatFoodItem(player: PlayerState, foodId: string): EatFoodResult {
+  const item = getFoodItemById(foodId);
+  if (!item) {
+    return { ok: false, reason: 'unknown_item' };
+  }
+  const qty = player.foodInventory[foodId] ?? 0;
+  if (qty <= 0) {
+    return { ok: false, reason: 'not_owned' };
+  }
+  const missingHp = player.stats.maxHp - player.stats.hp;
+  if (missingHp <= 0) {
+    return { ok: false, reason: 'full_hp' };
+  }
+  const healedAmount = Math.min(missingHp, item.healHp);
+  player.stats.hp += healedAmount;
+  const remainingQty = qty - 1;
+  if (remainingQty <= 0) {
+    delete player.foodInventory[foodId];
+  } else {
+    player.foodInventory[foodId] = remainingQty;
+  }
+  return { ok: true, item, healedAmount, remainingQty };
+}
+
+/**
+ * Picks the best carried food ration for quick-eating in battle (smallest dish that
+ * fully tops up missing HP, or the strongest dish available if heavily wounded).
+ */
+export function eatBestFoodInBattle(player: PlayerState): EatFoodResult {
+  const missingHp = player.stats.maxHp - player.stats.hp;
+  if (missingHp <= 0) {
+    return { ok: false, reason: 'full_hp' };
+  }
+
+  const ownedItems: FoodItemDef[] = [];
+  for (const [id, qty] of Object.entries(player.foodInventory)) {
+    if (qty > 0) {
+      const def = getFoodItemById(id);
+      if (def) ownedItems.push(def);
+    }
+  }
+  if (ownedItems.length === 0) {
+    return { ok: false, reason: 'not_owned' };
+  }
+
+  ownedItems.sort((a, b) => a.healHp - b.healHp);
+  const chosen = ownedItems.find((item) => item.healHp >= missingHp) ?? ownedItems[ownedItems.length - 1];
+  return eatFoodItem(player, chosen.id);
+}
+
+export function getTotalFoodCount(player: PlayerState): number {
+  let total = 0;
+  for (const qty of Object.values(player.foodInventory)) {
+    if (qty > 0) total += qty;
+  }
+  return total;
+}
+
+export type RefuelStayResult =
+  | { ok: true; cost: number; hpRestored: number; fuelRestored: number }
+  | { ok: false; reason: 'insufficient_gold' | 'already_full'; requiredGold?: number };
+
+/**
+ * Pays Ledger Scrip (gold) to rest & refuel at a Refuel Station, restoring HP to 100%
+ * and pressurized nanite fuel to 100%.
+ */
+export function payForRefuelStay(player: PlayerState, cost: number): RefuelStayResult {
+  const hpMissing = Math.max(0, player.stats.maxHp - player.stats.hp);
+  const fuelMissing = Math.max(0, 100 - player.naniteFuel);
+  if (hpMissing <= 0 && fuelMissing <= 0) {
+    return { ok: false, reason: 'already_full' };
+  }
+  if (player.gold < cost) {
+    return { ok: false, reason: 'insufficient_gold', requiredGold: cost };
+  }
+  player.gold -= cost;
+  player.stats.hp = player.stats.maxHp;
+  player.naniteFuel = 100;
+  return { ok: true, cost, hpRestored: hpMissing, fuelRestored: fuelMissing };
 }

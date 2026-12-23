@@ -17,9 +17,10 @@
     <div id="app">
       <canvas id="game-canvas"></canvas>
 
-      <!-- Responsive top-right controls: INV / MAP quick buttons + ⚙ drawer on mobile / inline on desktop -->
+      <!-- Responsive top-right controls: quick EAT / INV / MAP buttons + ⚙ drawer on mobile / inline on desktop -->
       <div id="toolbar-root" aria-label="Game menu and testing controls">
         <div class="quick-pills">
+          <button id="btn-quick-eat" type="button" title="Eat Food Ration (H)" hidden>EAT</button>
           <button id="btn-open-inv" type="button" title="Inventory & Status (I / Tab)">INV</button>
           <button id="btn-open-map" type="button" title="World / Dungeon Map (M)">MAP</button>
           <button
@@ -38,6 +39,12 @@
           <div class="toolbar-actions">
             <select id="select-map" aria-label="Jump to Region Map" title="Jump directly to any region map">
             </select>
+            <button id="btn-title-menu" type="button" title="Return to Title Menu">
+              Title Menu
+            </button>
+            <button id="btn-music" type="button" title="Toggle Area Music">
+              Music: On
+            </button>
             <button id="btn-avatar" type="button" title="Switch Avatar (Male / Female)">
               Avatar: Male
             </button>
@@ -92,6 +99,12 @@
           </div>
         </div>
       </div>
+
+      <!-- Field Kitchen Shop & Paid Refuel Station Modal -->
+      <div id="shop-screen" role="dialog" aria-modal="true" aria-label="Station Shop" hidden></div>
+
+      <!-- Full-Screen Title Sequence & Main Menu -->
+      <div id="title-screen" role="dialog" aria-modal="true" aria-label="Quartis Title Menu" hidden></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

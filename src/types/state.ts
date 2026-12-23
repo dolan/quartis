@@ -41,6 +41,7 @@ export interface PlayerState {
   readLoreIds: string[]; // Permanently archived collectible readables (books, notes, diaries, logs)
   sunStoneFragments: number; // 0..7
   salvage: Record<string, number>; // Underworld salvage feedstocks for Matter Printers
+  foodInventory: Record<string, number>; // Carryable Field Kitchen dishes for healing in battle
   naniteFuel: number; // Pressurized nanite canisters (0..100)
 }
 

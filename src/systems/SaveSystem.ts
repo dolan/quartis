@@ -128,6 +128,9 @@ function sanitizePlayerState(raw: PlayerState): PlayerState {
   if (!cloned.salvage || typeof cloned.salvage !== 'object') {
     cloned.salvage = {};
   }
+  if (!cloned.foodInventory || typeof cloned.foodInventory !== 'object') {
+    cloned.foodInventory = {};
+  }
   if (cloned.stats.hp <= 0) {
     cloned.stats.hp = Math.max(1, cloned.stats.maxHp);
   }

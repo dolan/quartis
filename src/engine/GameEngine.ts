@@ -9,7 +9,14 @@ import {
 } from '../config/game.ts';
 import { INPUT_CONFIG } from '../config/input.ts';
 import { getRecipesForVillage } from '../config/recipes.ts';
+import {
+  getAreaMobLevel,
+  getKitchenMenuForArea,
+  getRefuelStayCost,
+} from '../config/shops.ts';
+import type { ShopOpenPayload } from '../ui/ShopModal.ts';
 import { getLocalizedLore, t } from '../i18n/i18n.ts';
+import { MusicManager } from '../audio/MusicManager.ts';
 import { InputManager } from '../input/InputManager.ts';
 import { Camera } from '../render/Camera.ts';
 import { HudRenderer, type SafeAreaInsets } from '../render/Hud.ts';
@@ -40,18 +47,26 @@ import {
   archiveReadableLore,
   awardDungeonArtifact,
   awardXp,
+  buyFoodItem,
   canPrintRecipe,
   createInitialDungeonState,
   createInitialPlayerState,
+  eatBestFoodInBattle,
+  eatFoodItem,
   ensureDungeonProgress,
   equipItem,
   getEffectiveAttack,
   getEffectiveDefense,
+  getTotalFoodCount,
+  payForRefuelStay,
   rollEnemyDrops,
   selectOwnedWeapon,
   triggerDungeonSwitch,
   tryPrintRecipe,
   tryUnlockDoor,
+  type BuyFoodResult,
+  type EatFoodResult,
+  type RefuelStayResult,
 } from '../systems/Progression.ts';
 import { ExplorationTracker } from '../systems/Exploration.ts';
 import {
@@ -100,8 +115,9 @@ const BOSS_PRIZES: Record<string, { dungeonId: string; artifact: string }> = {
 
 function resolveNpcInteractionMode(role: NpcEntity['role'], explicit?: 'modal' | 'realtime'): 'modal' | 'realtime' {
   if (explicit) return explicit;
+  // Field kitchens & refuel stations open interactive shop/stay modals
   if (role === 'field_kitchen' || role === 'fuel_vendor') {
-    return 'realtime';
+    return 'modal';
   }
   return 'modal';
 }
@@ -110,6 +126,7 @@ export class GameEngine {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly input: InputManager;
+  private readonly music = new MusicManager();
   private readonly camera = new Camera();
   private readonly renderer = new Renderer();
   private readonly hud = new HudRenderer();
@@ -139,8 +156,12 @@ export class GameEngine {
 
   private dropTable: DropTableConfig = DEFAULT_DROP_TABLE;
   private rareDropBoosted = false;
+  private titleScreenOpen = false;
+  private sessionStarted = false;
   private pauseScreenOpen = false;
+  private shopScreenOpen = false;
   private miniBossEngaged = false;
+  private bossMusicActive = false;
   private ambientSpawnTimerMs = 0;
   private nextAmbientEnemyId = 1;
   private lowNaniteToastCooldownMs = 0;
@@ -151,6 +172,7 @@ export class GameEngine {
   private portalCooldownMs = 0;
   private spallationBlindAlpha = 0;
   private onMapChangeCallback: ((mapId: string) => void) | null = null;
+  private onOpenShopCallback: ((payload: ShopOpenPayload) => void) | null = null;
 
   private rafId: number | null = null;
   private lastFrameTimeMs = 0;
@@ -193,6 +215,81 @@ export class GameEngine {
     this.onMapChangeCallback = cb;
   }
 
+  onOpenShop(cb: (payload: ShopOpenPayload) => void): void {
+    this.onOpenShopCallback = cb;
+  }
+
+  setShopScreenOpen(open: boolean): void {
+    this.shopScreenOpen = open;
+    if (open) {
+      this.player.spinChargeMs = 0;
+    }
+  }
+
+  getCarriedFoodCount(): number {
+    return getTotalFoodCount(this.playerState);
+  }
+
+  purchaseFoodItem(foodId: string): BuyFoodResult {
+    const res = buyFoodItem(this.playerState, foodId, 1);
+    if (res.ok) {
+      this.spawnFloatingText(
+        this.player.x,
+        this.player.y,
+        this.player.z,
+        `-${res.cost} G • ${res.item.name}`,
+        '#4ade80',
+      );
+    }
+    return res;
+  }
+
+  purchaseRefuelStay(cost: number): RefuelStayResult {
+    const res = payForRefuelStay(this.playerState, cost);
+    if (res.ok) {
+      this.spawnFloatingText(
+        this.player.x,
+        this.player.y,
+        this.player.z,
+        `RESTED! -${res.cost} G`,
+        '#2dd4bf',
+      );
+    }
+    return res;
+  }
+
+  eatFoodFromInventory(foodId: string): EatFoodResult {
+    const res = eatFoodItem(this.playerState, foodId);
+    if (res.ok) {
+      this.spawnFloatingText(
+        this.player.x,
+        this.player.y,
+        this.player.z,
+        `+${res.healedAmount} HP`,
+        '#4ade80',
+      );
+    }
+    return res;
+  }
+
+  quickEatBestFood(): EatFoodResult {
+    const res = eatBestFoodInBattle(this.playerState);
+    if (res.ok) {
+      this.spawnFloatingText(
+        this.player.x,
+        this.player.y,
+        this.player.z,
+        `+${res.healedAmount} HP (${res.item.name})`,
+        '#4ade80',
+      );
+    } else if (res.reason === 'full_hp') {
+      this.spawnFloatingText(this.player.x, this.player.y, this.player.z, 'HP FULL', '#94a3b8');
+    } else if (res.reason === 'not_owned') {
+      this.pushToast('No Rations Carried', 'Buy food at any settlement Field Kitchen', '#fbbf24', 2400);
+    }
+    return res;
+  }
+
   getCurrentMapId(): string {
     return this.currentMapId;
   }
@@ -212,6 +309,47 @@ export class GameEngine {
     window.removeEventListener('keydown', this.onModalKeyDownBound);
     this.canvas.removeEventListener('pointerdown', this.onModalPointerDownBound);
     this.input.destroy();
+    this.music.destroy();
+  }
+
+  toggleMusicMute(): boolean {
+    return this.music.toggleMute();
+  }
+
+  isMusicMuted(): boolean {
+    return this.music.isMuted();
+  }
+
+  getMusicVolume(): number {
+    return this.music.getVolume();
+  }
+
+  setMusicVolume(vol: number): void {
+    this.music.setVolume(vol);
+  }
+
+  hasActiveSession(): boolean {
+    return this.sessionStarted;
+  }
+
+  setTitleScreenOpen(open: boolean): void {
+    this.titleScreenOpen = open;
+    if (open) {
+      this.player.spinChargeMs = 0;
+      this.music.playTrack('title');
+    } else {
+      this.sessionStarted = true;
+      if (this.bossMusicActive) {
+        this.music.playTrack('boss_fight');
+      } else {
+        this.music.playForMap(this.map.data.id, this.map.data.theme);
+      }
+    }
+  }
+
+  startNewGame(avatar: 'male' | 'female' = this.playerState?.avatar ?? 'male'): void {
+    this.sessionStarted = true;
+    this.resetWorld(avatar, DEFAULT_START_MAP_ID);
   }
 
   resetWorld(
@@ -414,6 +552,7 @@ export class GameEngine {
     this.portalCooldownMs = 600;
     this.spallationBlindAlpha = 0;
     this.miniBossEngaged = false;
+    this.bossMusicActive = false;
     this.ambientSpawnTimerMs = 0;
     this.lowNaniteToastCooldownMs = 0;
 
@@ -425,6 +564,9 @@ export class GameEngine {
     this.exploration.revealAround(mapDef.id, mapDef.width, mapDef.height, sp.tileX, sp.tileY, revealRadius);
 
     this.pushToast(mapDef.name, mapDef.subtitle, '#f59e0b', 3800);
+    if (!this.titleScreenOpen) {
+      this.music.playForMap(mapDef.id, mapDef.theme);
+    }
     this.onMapChangeCallback?.(mapDef.id);
   }
 
@@ -514,6 +656,7 @@ export class GameEngine {
     this.exploration.deserialize(data.exploration);
 
     const restore = resolveRestoreLocation(data.summary.savedMapId);
+    this.sessionStarted = true;
     this.toasts = [];
     this.activeModal = null;
     this.activeMarquee = null;
@@ -662,8 +805,8 @@ export class GameEngine {
     // Poll input every tick so modal dismisses consume edge-triggered presses cleanly
     const inputState = this.input.poll(dtMs);
 
-    // ZELDA PAUSE SCREEN (Inventory / Map): freeze entire world simulation cleanly
-    if (this.pauseScreenOpen) {
+    // TITLE SCREEN / ZELDA PAUSE SCREEN / SHOP MODAL: freeze entire world simulation cleanly
+    if (this.titleScreenOpen || this.pauseScreenOpen || this.shopScreenOpen) {
       return;
     }
 
@@ -1241,16 +1384,45 @@ export class GameEngine {
 
     switch (npc.role) {
       case 'field_kitchen': {
-        this.playerState.stats.hp = this.playerState.stats.maxHp;
-        this.spawnFloatingText(this.player.x, this.player.y, this.player.z, 'FULL HP!', '#4ade80');
-        openOrStream('Field Kitchen', npc.dialogue, '#4ade80');
+        const areaMobLevel = getAreaMobLevel(this.map.data, this.enemies);
+        const menu = getKitchenMenuForArea(areaMobLevel);
+        const refuelCost = getRefuelStayCost(this.map.data, this.enemies);
+        if (this.onOpenShopCallback) {
+          this.onOpenShopCallback({
+            kind: 'kitchen',
+            npcName: npc.name,
+            npcDialogue: npc.dialogue,
+            areaName: this.map.data.name,
+            areaMobLevel,
+            refuelCost,
+            menu,
+          });
+        } else {
+          openOrStream('Field Kitchen', npc.dialogue, '#4ade80');
+        }
         break;
       }
 
       case 'fuel_vendor': {
-        this.playerState.naniteFuel = 100;
-        this.spawnFloatingText(this.player.x, this.player.y, this.player.z, 'FUEL 100%', '#2dd4bf');
-        openOrStream('Nanite Fuel Station', npc.dialogue, '#2dd4bf');
+        const areaMobLevel = getAreaMobLevel(this.map.data, this.enemies);
+        const refuelCost = getRefuelStayCost(this.map.data, this.enemies);
+        if (this.onOpenShopCallback) {
+          this.onOpenShopCallback({
+            kind: 'refuel',
+            npcName: npc.name,
+            npcDialogue: npc.dialogue,
+            areaName: this.map.data.name,
+            areaMobLevel,
+            refuelCost,
+            menu: [],
+          });
+        } else {
+          openOrStream(
+            'Refuel & Bunk Station',
+            `${npc.dialogue}\nStay & Refuel Rate: ${refuelCost} G (Area Threat Lv ${areaMobLevel}).`,
+            '#2dd4bf',
+          );
+        }
         break;
       }
 
@@ -1497,6 +1669,28 @@ export class GameEngine {
       }
     } else {
       this.miniBossEngaged = false;
+    }
+
+    // Switch to boss-fight.mp3 when engaged with any Mini-Boss or Main Area Boss,
+    // and smoothly crossfade back to the map's normal theme once defeated or disengaged.
+    const anyBossEngaged = this.enemies.some((e) => {
+      if (e.hp <= 0) return false;
+      const isBoss = Boolean(e.isMiniBoss || BOSS_PRIZES[e.id]);
+      if (!isBoss) return false;
+      const dist = Math.hypot(e.x - this.player.x, e.y - this.player.y);
+      return (
+        e.aiState !== 'patrol' ||
+        (e.hp < e.maxHp && dist <= COMBAT_CONFIG.enemyAggroRangePx * 1.8) ||
+        (e.z === this.player.z && dist <= COMBAT_CONFIG.enemyAggroRangePx)
+      );
+    });
+
+    if (anyBossEngaged && !this.bossMusicActive) {
+      this.bossMusicActive = true;
+      this.music.playTrack('boss_fight');
+    } else if (!anyBossEngaged && this.bossMusicActive) {
+      this.bossMusicActive = false;
+      this.music.playForMap(this.map.data.id, this.map.data.theme);
     }
 
     // Do NOT spawn new enemies while engaged with a Mini-Boss!

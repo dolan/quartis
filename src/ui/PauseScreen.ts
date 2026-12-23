@@ -1,4 +1,5 @@
 import { MATTER_PRINTER_RECIPES } from '../config/recipes.ts';
+import { getFoodItemById } from '../config/shops.ts';
 import { getLocalizedLore, t } from '../i18n/i18n.ts';
 import type { GameEngine } from '../engine/GameEngine.ts';
 import { MiniMapRenderer } from '../render/MiniMapRenderer.ts';
@@ -213,6 +214,39 @@ export class PauseScreen {
             .join('')
         : `<div class="inv-empty">No underworld salvage carried yet.</div>`;
 
+    const foodEntries = Object.entries(p.foodInventory).filter(([, qty]) => qty > 0);
+    const atFullHp = p.stats.hp >= p.stats.maxHp;
+    const foodHtml =
+      foodEntries.length > 0
+        ? foodEntries
+            .map(([id, qty]) => {
+              const item = getFoodItemById(id);
+              const name = item?.name ?? id;
+              const healHp = item?.healHp ?? 15;
+              const desc = item?.description ?? '';
+              return `
+                <div class="inv-weapon inv-food-row">
+                  <div class="inv-weapon-info">
+                    <div class="inv-weapon-title">
+                      <strong>${name}</strong>
+                      <span class="inv-weapon-kind food">+${healHp} HP • ×${qty}</span>
+                    </div>
+                    <div class="inv-weapon-meta">${desc}</div>
+                  </div>
+                  <button
+                    type="button"
+                    class="inv-eat-btn"
+                    data-food-id="${id}"
+                    ${atFullHp ? 'disabled' : ''}
+                  >
+                    ${atFullHp ? 'FULL HP' : `EAT (+${healHp})`}
+                  </button>
+                </div>
+              `;
+            })
+            .join('')
+        : `<div class="inv-empty">No rations carried. Buy Terresla dishes at any Field Kitchen to eat in battle (hotkey <strong>H</strong>).</div>`;
+
     const weaponsHtml = p.ownedWeapons
       .map((w) => {
         const isActive = p.equipment.weapon?.id === w.id;
@@ -386,6 +420,11 @@ export class PauseScreen {
         </section>
 
         <section class="inv-card">
+          <h3>Field Rations (Eat in Battle • Key [H])</h3>
+          <div class="inv-weapons-list">${foodHtml}</div>
+        </section>
+
+        <section class="inv-card">
           <h3>${t('inv.section.rigging')}</h3>
           <div class="inv-tools-grid">${toolsHtml}</div>
         </section>
@@ -412,6 +451,16 @@ export class PauseScreen {
         const wid = btn.dataset.weaponId;
         if (wid) {
           this.engine.selectActiveWeapon(wid);
+          this.renderInventoryView();
+        }
+      });
+    });
+
+    this.panelInv.querySelectorAll<HTMLButtonElement>('.inv-eat-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const fid = btn.dataset.foodId;
+        if (fid) {
+          this.engine.eatFoodFromInventory(fid);
           this.renderInventoryView();
         }
       });

@@ -23,7 +23,8 @@
 Use Quartis-native terminology for all player-facing copy, items, and UI from Milestone 2 onward:
 - **Gold** → Ledger Scrip / Goldsmith Notes (shorthand `G` in compact HUD is acceptable).
 - **Magic / Mana / Energy** → Pressurized Nanite Fuel / Capacitor Charge / Thermal Budget.
-- **Potions / Buffs** → Field Kitchen Dishes (Terresla flora & livestock) or Coolant/Shim Packs.
+- **Potions / Buffs** → Field Kitchen Dishes (purchased with Ledger Scrip at settlement kitchens—*Amber Root Jerky*, *Spiced Grain Broth*, *Basin Kelp & Skewer*, *Kiln-Roasted Terresla Stew*—carried in `PlayerState.foodInventory` and eaten in battle to recover HP) or Coolant/Shim Packs.
+- **Inn / Rest & Refuel** → Paid Refuel & Bunk Stations (`fuel_vendor`) charging Ledger Scrip scaled to the danger level of surrounding local mobs (`12 G` in Charterdown up to `108 G` in Karstwatch) to restore full HP and 100% pressurized nanite fuel.
 - **Crafting / Blacksmith** → Matter Printer / Nanite Fab (combines rare drops + salvage).
 - **Key Tools / Dungeon Upgrades** → Industrial Containment & Traversal Rigging (Visor, Cladding Kit, Thruster Cell, Hysteresis-Reset Frame).
 - **Relic Weapons / Armor** → Cleaved/annealed Quartis blades (capable of an **Inductive Spin Cleave**—holding to charge the blade's edge capacitor before discharging a 360° whirlwind cleave followed by a brief thermal dissipation cooldown), ceramic-laminate cladding, passivated housings, and nanite-fed collimated particle lances (strictly bounded by pressurized nanite fuel draw).
