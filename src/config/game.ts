@@ -16,6 +16,16 @@ export const COMBAT_CONFIG = {
   meleeRangePx: 30,
   meleeArcHalfAngleRad: Math.PI * 0.42,
 
+  // Inductive Spin Cleave (hold Attack with a melee blade to charge, release to spin 360°)
+  spinChargeDurationMs: 650,
+  spinActiveMs: 260,
+  spinRecoveryMs: 140,
+  spinCooldownMs: 1800,
+  spinRangePx: 50,
+  spinDamageMultiplier: 2.0,
+  spinKnockbackMultiplier: 1.45,
+  spinChargeMoveSpeedFactor: 0.65,
+
   boomerangSpeed: 280,
   boomerangMaxDistance: 148,
   boomerangCooldownMs: 180,

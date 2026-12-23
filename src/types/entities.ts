@@ -14,8 +14,11 @@ export interface HopState {
   visualHeightPx: number;
 }
 
+export type AttackKind = 'slash' | 'spin';
+
 export interface AttackState {
   active: boolean;
+  kind: AttackKind;
   phase: 'idle' | 'windup' | 'active' | 'recovery';
   timerMs: number;
   facing: Direction;
@@ -38,6 +41,8 @@ export interface PlayerEntity {
   knockbackVy: number;
   boomerangCooldownMs: number;
   beamCooldownMs: number;
+  spinChargeMs: number;
+  spinCooldownMs: number;
   animTime: number;
   moving: boolean;
 }

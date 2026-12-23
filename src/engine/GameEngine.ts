@@ -22,6 +22,7 @@ import {
   updateEnemies,
   updatePlayerAttack,
   updateProjectiles,
+  updateSpinCharge,
   type CombatCallbacks,
 } from '../systems/Combat.ts';
 import { updateHazardsOnPlayer } from '../systems/Hazards.ts';
@@ -254,6 +255,7 @@ export class GameEngine {
       hop: createIdleHop(),
       attack: {
         active: false,
+        kind: 'slash',
         phase: 'idle',
         timerMs: 0,
         facing: sp.facing,
@@ -265,6 +267,8 @@ export class GameEngine {
       knockbackVy: 0,
       boomerangCooldownMs: 0,
       beamCooldownMs: 0,
+      spinChargeMs: 0,
+      spinCooldownMs: 0,
       animTime: 0,
       moving: false,
     };
@@ -854,15 +858,20 @@ export class GameEngine {
     if (p.beamCooldownMs > 0) {
       p.beamCooldownMs = Math.max(0, p.beamCooldownMs - dtMs);
     }
+    if (p.spinCooldownMs > 0) {
+      p.spinCooldownMs = Math.max(0, p.spinCooldownMs - dtMs);
+    }
 
     if (p.hop.active) {
       p.moving = false;
+      p.spinChargeMs = 0;
       updateLedgeHop(p, dt);
       return;
     }
 
     if (p.hitStunMs > 0) {
       p.hitStunMs = Math.max(0, p.hitStunMs - dtMs);
+      p.spinChargeMs = 0;
       moveEntityWithCollision(
         p,
         p.knockbackVx * dt,
@@ -880,11 +889,12 @@ export class GameEngine {
     const hasMove = input.moveX !== 0 || input.moveY !== 0;
     p.moving = hasMove;
 
-    if (hasMove && !p.attack.active) {
+    const isChargingSpin = p.spinChargeMs > 0;
+    if (hasMove && !p.attack.active && !isChargingSpin) {
       p.facing = resolveCardinalFacing(input.moveX, input.moveY, p.facing);
     }
 
-    if (hasMove && !p.attack.active) {
+    if (hasMove && !p.attack.active && !isChargingSpin) {
       const hopTarget = this.map.checkLedgeHop(
         p.x,
         p.y,
@@ -900,7 +910,13 @@ export class GameEngine {
       }
     }
 
-    const speedFactor = p.attack.active ? 0.35 : 1;
+    const speedFactor = p.attack.active
+      ? p.attack.kind === 'spin'
+        ? 0.45
+        : 0.35
+      : isChargingSpin
+        ? COMBAT_CONFIG.spinChargeMoveSpeedFactor
+        : 1;
     const speed = this.playerState.stats.speed * speedFactor;
     p.vx = input.moveX * speed;
     p.vy = input.moveY * speed;
@@ -936,7 +952,14 @@ export class GameEngine {
         startMeleeAttack(p);
       }
     }
+
+    const spinStatus = updateSpinCharge(p, this.playerState, input.attackHeld, dtMs);
+    if (spinStatus === 'released_spin') {
+      this.spawnFloatingText(p.x, p.y - 10, p.z, 'SPIN CLEAVE!', '#38bdf8');
+    }
+
     if (input.itemPressed) {
+      p.spinChargeMs = 0;
       launchBoomerang(p, this.playerState, this.projectiles);
     }
 
@@ -1591,6 +1614,8 @@ export class GameEngine {
     this.player.hop = createIdleHop();
     this.player.iFramesMs = 1200;
     this.player.hitStunMs = 0;
+    this.player.spinChargeMs = 0;
+    this.player.spinCooldownMs = 0;
     this.playerState.stats.hp = this.playerState.stats.maxHp;
 
     this.pushToast(

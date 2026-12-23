@@ -12,6 +12,7 @@ export interface TouchOutput {
   moveX: number;
   moveY: number;
   attackPressed: boolean;
+  attackHeld: boolean;
   itemPressed: boolean;
 }
 
@@ -144,6 +145,7 @@ export class TouchController {
       moveX: this.moveX,
       moveY: this.moveY,
       attackPressed: this.pendingAttack,
+      attackHeld: this.rockerPointerId !== null && !this.rockerItemFired,
       itemPressed: this.pendingItem,
     };
     this.pendingAttack = false;

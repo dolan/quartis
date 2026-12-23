@@ -24,6 +24,7 @@ function makePlayer(x: number, y: number, z: 0 | 1 | 2): PlayerEntity {
     hop: createIdleHop(),
     attack: {
       active: false,
+      kind: 'slash',
       phase: 'idle',
       timerMs: 0,
       facing: 'right',
@@ -35,6 +36,8 @@ function makePlayer(x: number, y: number, z: 0 | 1 | 2): PlayerEntity {
     knockbackVy: 0,
     boomerangCooldownMs: 0,
     beamCooldownMs: 0,
+    spinChargeMs: 0,
+    spinCooldownMs: 0,
     animTime: 0,
     moving: false,
   };

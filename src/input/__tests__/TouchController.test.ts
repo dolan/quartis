@@ -19,7 +19,7 @@ describe('TouchController', () => {
     const vw = 800;
 
     tc.onPointerDown({ pointerId: 1, clientX: 120, clientY: 300, viewportWidth: vw });
-    expect(tc.consume()).toEqual({ moveX: 0, moveY: 0, attackPressed: false, itemPressed: false });
+    expect(tc.consume()).toEqual({ moveX: 0, moveY: 0, attackPressed: false, attackHeld: false, itemPressed: false });
 
     // Inside deadzone -> still 0
     tc.onPointerMove({ pointerId: 1, clientX: 130, clientY: 305, viewportWidth: vw });
@@ -39,7 +39,7 @@ describe('TouchController', () => {
 
     // Release clears movement
     tc.onPointerUpOrCancel(1);
-    expect(tc.consume()).toEqual({ moveX: 0, moveY: 0, attackPressed: false, itemPressed: false });
+    expect(tc.consume()).toEqual({ moveX: 0, moveY: 0, attackPressed: false, attackHeld: false, itemPressed: false });
   });
 
   it('leashes the D-pad anchor when dragging past dpadMaxRadiusPx for fast direction reversal', () => {
@@ -62,7 +62,7 @@ describe('TouchController', () => {
     const vw = 800;
 
     tc.onPointerDown({ pointerId: 2, clientX: 600, clientY: 300, viewportWidth: vw });
-    expect(tc.consume()).toEqual({ moveX: 0, moveY: 0, attackPressed: true, itemPressed: false });
+    expect(tc.consume()).toEqual({ moveX: 0, moveY: 0, attackPressed: true, attackHeld: true, itemPressed: false });
 
     // Slide right 20px (< 28) -> no item yet
     tc.onPointerMove({ pointerId: 2, clientX: 620, clientY: 300, viewportWidth: vw });
@@ -87,11 +87,11 @@ describe('TouchController', () => {
     // Rock right within 20ms -> fires ONLY itemPressed, never attackPressed
     tc.tick(20);
     tc.onPointerMove({ pointerId: 2, clientX: 635, clientY: 300, viewportWidth: vw });
-    expect(tc.consume()).toEqual({ moveX: 0, moveY: 0, attackPressed: false, itemPressed: true });
+    expect(tc.consume()).toEqual({ moveX: 0, moveY: 0, attackPressed: false, attackHeld: false, itemPressed: true });
 
     tc.tick(40);
     tc.onPointerUpOrCancel(2);
-    expect(tc.consume()).toEqual({ moveX: 0, moveY: 0, attackPressed: false, itemPressed: false });
+    expect(tc.consume()).toEqual({ moveX: 0, moveY: 0, attackPressed: false, attackHeld: false, itemPressed: false });
   });
 
   it('tracks left and right multi-touch pointers independently', () => {

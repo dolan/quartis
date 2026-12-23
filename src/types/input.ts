@@ -2,6 +2,7 @@ export interface InputState {
   moveX: number;
   moveY: number;
   attackPressed: boolean;
+  attackHeld: boolean;
   itemPressed: boolean;
   interactPressed: boolean;
 }

@@ -8,9 +8,10 @@ import {
   STARTER_UTILITY_BLADE,
   SYNDICATE_PARTICLE_BEAM,
 } from '../Progression.ts';
-import { fireParticleBeam } from '../Combat.ts';
+import { COMBAT_CONFIG } from '../../config/game.ts';
+import { fireParticleBeam, updatePlayerAttack, updateSpinCharge } from '../Combat.ts';
 import { createIdleHop } from '../Physics.ts';
-import type { PlayerEntity, ProjectileEntity } from '../../types/entities.ts';
+import type { EnemyEntity, PlayerEntity, ProjectileEntity } from '../../types/entities.ts';
 import { createMapById } from '../../world/WorldRegistry.ts';
 import { TileMap } from '../../world/TileMap.ts';
 
@@ -26,6 +27,7 @@ function makePlayerEntity(): PlayerEntity {
     hop: createIdleHop(),
     attack: {
       active: false,
+      kind: 'slash',
       phase: 'idle',
       timerMs: 0,
       facing: 'right',
@@ -37,6 +39,8 @@ function makePlayerEntity(): PlayerEntity {
     knockbackVy: 0,
     boomerangCooldownMs: 0,
     beamCooldownMs: 0,
+    spinChargeMs: 0,
+    spinCooldownMs: 0,
     animTime: 0,
     moving: false,
   };
@@ -134,5 +138,130 @@ describe('Weapon Switching, Level 3 Particle Beam & Stratoa Mini-Boss', () => {
     // After defeating mini-boss: forward progress opens cleanly!
     const after = reach(true);
     expect(after.has('29,25,0')).toBe(true);
+  });
+});
+
+function makeEnemy(id: string, x: number, y: number, z: 0 | 1 | 2 = 0, hp = 30): EnemyEntity {
+  return {
+    id,
+    name: 'Test Stalker',
+    archetype: 'stalker',
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    z,
+    facing: 'down',
+    radius: 10,
+    hp,
+    maxHp: hp,
+    attack: 5,
+    defense: 0,
+    xpReward: 10,
+    speed: 60,
+    spawnX: x,
+    spawnY: y,
+    patrolRadiusPx: 32,
+    patrolTargetX: x,
+    patrolTargetY: y,
+    patrolWaitMs: 200,
+    aiState: 'patrol',
+    stateTimerMs: 0,
+    lungeDirX: 0,
+    lungeDirY: 0,
+    hitFlashMs: 0,
+    hitStunMs: 0,
+    knockbackVx: 0,
+    knockbackVy: 0,
+    hop: createIdleHop(),
+    animTime: 0,
+  };
+}
+
+describe('Charged Spin Attack (Inductive Spin Cleave)', () => {
+  it('requires full charge-up hold before releasing, cancels on early release, and enforces thermal cooldown', () => {
+    const state = createInitialPlayerState('male');
+    const player = makePlayerEntity();
+
+    // Hold for half the charge duration -> charging, not ready
+    expect(updateSpinCharge(player, state, true, COMBAT_CONFIG.spinChargeDurationMs / 2)).toBe('charging');
+    expect(player.spinChargeMs).toBeGreaterThan(0);
+
+    // Early release cancels charge cleanly without triggering spin
+    expect(updateSpinCharge(player, state, false, 16)).toBe('none');
+    expect(player.spinChargeMs).toBe(0);
+    expect(player.attack.active).toBe(false);
+
+    // Hold for full charge duration -> ready
+    expect(updateSpinCharge(player, state, true, COMBAT_CONFIG.spinChargeDurationMs)).toBe('ready');
+
+    // Release -> triggers 360-degree spin attack and sets cooldown
+    expect(updateSpinCharge(player, state, false, 16)).toBe('released_spin');
+    expect(player.attack.active).toBe(true);
+    expect(player.attack.kind).toBe('spin');
+    expect(player.spinCooldownMs).toBe(COMBAT_CONFIG.spinCooldownMs);
+
+    // During cooldown, holding attack cannot start charging again
+    player.attack.active = false;
+    player.attack.phase = 'idle';
+    expect(updateSpinCharge(player, state, true, 200)).toBe('none');
+    expect(player.spinChargeMs).toBe(0);
+
+    // Once cooldown expires, charging works again
+    player.spinCooldownMs = 0;
+    expect(updateSpinCharge(player, state, true, 200)).toBe('charging');
+    expect(player.spinChargeMs).toBe(200);
+  });
+
+  it('cleaves all nearby enemies in 360 degrees on the same z-layer with 2x damage and ignores other z-layers', () => {
+    const state = createInitialPlayerState('female');
+    const player = makePlayerEntity();
+    player.facing = 'right';
+
+    // Surround player in all 4 directions within spinRangePx (50px), plus one on z=1 and one out of range
+    const north = makeEnemy('north', 100, 62, 0, 12);
+    const south = makeEnemy('south', 100, 138, 0, 12);
+    const west = makeEnemy('west', 60, 100, 0, 30); // Directly behind player!
+    const east = makeEnemy('east', 140, 100, 0, 30);
+    const upperLayer = makeEnemy('upper', 110, 100, 1, 30);
+    const farAway = makeEnemy('far', 200, 100, 0, 30);
+    const enemies = [north, south, west, east, upperLayer, farAway];
+
+    const damaged: string[] = [];
+    const killed: string[] = [];
+    const callbacks = {
+      onEnemyDamaged: (e: EnemyEntity) => damaged.push(e.id),
+      onEnemyKilled: (e: EnemyEntity) => killed.push(e.id),
+      onPlayerDamaged: () => {},
+      onDropCollected: () => {},
+    };
+
+    // Charge & release spin
+    updateSpinCharge(player, state, true, COMBAT_CONFIG.spinChargeDurationMs);
+    expect(updateSpinCharge(player, state, false, 16)).toBe('released_spin');
+
+    // Run active spin tick
+    updatePlayerAttack(player, state, enemies, 50, callbacks);
+
+    expect(damaged.sort()).toEqual(['east', 'north', 'south', 'west']);
+    // 2x damage should slay the 12-HP enemies in one spin
+    expect(killed.sort()).toEqual(['north', 'south']);
+    // Upper z-layer and out-of-range enemies are untouched
+    expect(upperLayer.hp).toBe(30);
+    expect(farAway.hp).toBe(30);
+    // Each enemy is only hit once per spin
+    updatePlayerAttack(player, state, enemies, 50, callbacks);
+    expect(damaged).toHaveLength(4);
+  });
+
+  it('does not charge melee spin when a particle_beam weapon is equipped', () => {
+    const state = createInitialPlayerState('male');
+    awardXp(state, 500);
+    addOwnedEquipment(state, SYNDICATE_PARTICLE_BEAM);
+    selectOwnedWeapon(state, SYNDICATE_PARTICLE_BEAM.id);
+
+    const player = makePlayerEntity();
+    expect(updateSpinCharge(player, state, true, COMBAT_CONFIG.spinChargeDurationMs)).toBe('none');
+    expect(player.spinChargeMs).toBe(0);
   });
 });

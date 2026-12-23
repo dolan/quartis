@@ -26,6 +26,7 @@ export class InputManager {
   private readonly onPointerMoveBound: (e: PointerEvent) => void;
   private readonly onPointerUpBound: (e: PointerEvent) => void;
   private readonly onPointerCancelBound: (e: PointerEvent) => void;
+  private readonly onPreventBrowserGestureBound: (e: Event) => void;
 
   constructor(targetEl: HTMLElement, config: InputConfig = INPUT_CONFIG) {
     this.targetEl = targetEl;
@@ -39,12 +40,25 @@ export class InputManager {
     this.onPointerMoveBound = this.handlePointerMove.bind(this);
     this.onPointerUpBound = this.handlePointerUp.bind(this);
     this.onPointerCancelBound = this.handlePointerCancel.bind(this);
+    this.onPreventBrowserGestureBound = (e: Event) => {
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+    };
 
     window.addEventListener('keydown', this.onKeyDownBound);
     window.addEventListener('keyup', this.onKeyUpBound);
     window.addEventListener('blur', this.onBlurBound);
 
     targetEl.addEventListener('pointerdown', this.onPointerDownBound);
+    // Non-passive touch/gesture/contextmenu guards on the game canvas prevent
+    // iOS Safari & Android Chrome edge-swipe back/forward navigation, pull-to-refresh,
+    // pinch-zoom, rubber-band bounce, and long-press callout menus during thumb play.
+    targetEl.addEventListener('touchstart', this.onPreventBrowserGestureBound, { passive: false });
+    targetEl.addEventListener('touchmove', this.onPreventBrowserGestureBound, { passive: false });
+    targetEl.addEventListener('gesturestart', this.onPreventBrowserGestureBound, { passive: false });
+    targetEl.addEventListener('gesturechange', this.onPreventBrowserGestureBound, { passive: false });
+    targetEl.addEventListener('contextmenu', this.onPreventBrowserGestureBound);
     window.addEventListener('pointermove', this.onPointerMoveBound);
     window.addEventListener('pointerup', this.onPointerUpBound);
     window.addEventListener('pointercancel', this.onPointerCancelBound);
@@ -56,6 +70,11 @@ export class InputManager {
     window.removeEventListener('blur', this.onBlurBound);
 
     this.targetEl.removeEventListener('pointerdown', this.onPointerDownBound);
+    this.targetEl.removeEventListener('touchstart', this.onPreventBrowserGestureBound);
+    this.targetEl.removeEventListener('touchmove', this.onPreventBrowserGestureBound);
+    this.targetEl.removeEventListener('gesturestart', this.onPreventBrowserGestureBound);
+    this.targetEl.removeEventListener('gesturechange', this.onPreventBrowserGestureBound);
+    this.targetEl.removeEventListener('contextmenu', this.onPreventBrowserGestureBound);
     window.removeEventListener('pointermove', this.onPointerMoveBound);
     window.removeEventListener('pointerup', this.onPointerUpBound);
     window.removeEventListener('pointercancel', this.onPointerCancelBound);
@@ -85,6 +104,7 @@ export class InputManager {
     let gpX = 0;
     let gpY = 0;
     let gpAttack = false;
+    let gpAttackHeld = false;
     let gpItem = false;
     let gpInteract = false;
 
@@ -117,6 +137,7 @@ export class InputManager {
       const btnX = Boolean(gp.buttons[2]?.pressed);
 
       gpAttack = btnA && !this.prevGamepadA;
+      gpAttackHeld = btnA;
       gpItem = btnB && !this.prevGamepadB;
       gpInteract = btnX && !this.prevGamepadX;
 
@@ -143,8 +164,10 @@ export class InputManager {
       moveY = gpY;
     }
 
-    // 4. Combine edge-triggered actions
+    // 4. Combine edge-triggered & sustained actions
+    const kbAttackHeld = this.keysDown.has('KeyJ') || this.keysDown.has('Space');
     const attackPressed = this.queuedAttack || touchOut.attackPressed || gpAttack;
+    const attackHeld = kbAttackHeld || touchOut.attackHeld || gpAttackHeld;
     const itemPressed = this.queuedItem || touchOut.itemPressed || gpItem;
     const interactPressed = this.queuedInteract || gpInteract;
 
@@ -156,6 +179,7 @@ export class InputManager {
       moveX,
       moveY,
       attackPressed,
+      attackHeld,
       itemPressed,
       interactPressed,
     };

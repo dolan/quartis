@@ -26,7 +26,7 @@ Use Quartis-native terminology for all player-facing copy, items, and UI from Mi
 - **Potions / Buffs** → Field Kitchen Dishes (Terresla flora & livestock) or Coolant/Shim Packs.
 - **Crafting / Blacksmith** → Matter Printer / Nanite Fab (combines rare drops + salvage).
 - **Key Tools / Dungeon Upgrades** → Industrial Containment & Traversal Rigging (Visor, Cladding Kit, Thruster Cell, Hysteresis-Reset Frame).
-- **Relic Weapons / Armor** → Cleaved/annealed Quartis blades, ceramic-laminate cladding, passivated housings, and nanite-fed collimated particle lances (strictly bounded by pressurized nanite fuel draw).
+- **Relic Weapons / Armor** → Cleaved/annealed Quartis blades (capable of an **Inductive Spin Cleave**—holding to charge the blade's edge capacitor before discharging a 360° whirlwind cleave followed by a brief thermal dissipation cooldown), ceramic-laminate cladding, passivated housings, and nanite-fed collimated particle lances (strictly bounded by pressurized nanite fuel draw).
 
 ---
 

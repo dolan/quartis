@@ -50,12 +50,77 @@ export function startMeleeAttack(player: PlayerEntity): boolean {
   }
   player.attack = {
     active: true,
+    kind: 'slash',
     phase: 'windup',
     timerMs: COMBAT_CONFIG.meleeWindupMs,
     facing: player.facing,
     hitEnemyIds: new Set<string>(),
   };
   return true;
+}
+
+export function startSpinAttack(player: PlayerEntity): boolean {
+  if (player.hop.active || player.hitStunMs > 0 || player.spinCooldownMs > 0) {
+    return false;
+  }
+  if (player.attack.active && player.attack.kind === 'spin') {
+    return false;
+  }
+  player.spinChargeMs = 0;
+  player.spinCooldownMs = COMBAT_CONFIG.spinCooldownMs;
+  player.attack = {
+    active: true,
+    kind: 'spin',
+    phase: 'active',
+    timerMs: COMBAT_CONFIG.spinActiveMs,
+    facing: player.facing,
+    hitEnemyIds: new Set<string>(),
+  };
+  return true;
+}
+
+export type SpinChargeResult = 'none' | 'charging' | 'ready' | 'released_spin';
+
+/**
+ * Updates the Inductive Spin Cleave charge state when holding Attack with a melee blade.
+ * Holding builds capacitor charge over `spinChargeDurationMs`; releasing at full charge
+ * unleashes a 360-degree cleave followed by a brief thermal cooldown (`spinCooldownMs`).
+ */
+export function updateSpinCharge(
+  player: PlayerEntity,
+  playerState: PlayerState,
+  attackHeld: boolean,
+  dtMs: number,
+): SpinChargeResult {
+  const activeWeapon = playerState.equipment.weapon;
+  const isMeleeWeapon = !activeWeapon || activeWeapon.weaponKind !== 'particle_beam';
+
+  if (
+    !isMeleeWeapon ||
+    player.hop.active ||
+    player.hitStunMs > 0 ||
+    player.spinCooldownMs > 0 ||
+    (player.attack.active && player.attack.kind === 'spin')
+  ) {
+    player.spinChargeMs = 0;
+    return 'none';
+  }
+
+  if (attackHeld) {
+    player.spinChargeMs = Math.min(
+      COMBAT_CONFIG.spinChargeDurationMs,
+      player.spinChargeMs + dtMs,
+    );
+    return player.spinChargeMs >= COMBAT_CONFIG.spinChargeDurationMs ? 'ready' : 'charging';
+  }
+
+  if (player.spinChargeMs >= COMBAT_CONFIG.spinChargeDurationMs) {
+    const started = startSpinAttack(player);
+    return started ? 'released_spin' : 'none';
+  }
+
+  player.spinChargeMs = 0;
+  return 'none';
 }
 
 export function updatePlayerAttack(
@@ -71,7 +136,11 @@ export function updatePlayerAttack(
   atk.timerMs -= dtMs;
 
   if (atk.phase === 'active') {
-    checkMeleeHits(player, playerState, enemies, callbacks);
+    if (atk.kind === 'spin') {
+      checkSpinHits(player, playerState, enemies, callbacks);
+    } else {
+      checkMeleeHits(player, playerState, enemies, callbacks);
+    }
   }
 
   if (atk.timerMs <= 0) {
@@ -81,13 +150,50 @@ export function updatePlayerAttack(
       checkMeleeHits(player, playerState, enemies, callbacks);
     } else if (atk.phase === 'active') {
       atk.phase = 'recovery';
-      atk.timerMs = COMBAT_CONFIG.meleeRecoveryMs;
+      atk.timerMs =
+        atk.kind === 'spin' ? COMBAT_CONFIG.spinRecoveryMs : COMBAT_CONFIG.meleeRecoveryMs;
     } else {
       atk.active = false;
+      atk.kind = 'slash';
       atk.phase = 'idle';
       atk.timerMs = 0;
       atk.hitEnemyIds.clear();
     }
+  }
+}
+
+function checkSpinHits(
+  player: PlayerEntity,
+  playerState: PlayerState,
+  enemies: EnemyEntity[],
+  callbacks: CombatCallbacks,
+): void {
+  const spinAttack = Math.max(
+    2,
+    Math.round(getEffectiveAttack(playerState) * COMBAT_CONFIG.spinDamageMultiplier),
+  );
+
+  for (const enemy of enemies) {
+    if (enemy.hp <= 0) continue;
+    // Strict 2.5D elevation rule: entities on different z layers do not collide
+    if (enemy.z !== player.z) continue;
+    if (player.attack.hitEnemyIds.has(enemy.id)) continue;
+
+    const dx = enemy.x - player.x;
+    const dy = enemy.y - player.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > COMBAT_CONFIG.spinRangePx + enemy.radius) continue;
+
+    player.attack.hitEnemyIds.add(enemy.id);
+    applyDamageToEnemy(
+      enemy,
+      spinAttack,
+      player.x,
+      player.y,
+      callbacks,
+      COMBAT_CONFIG.spinKnockbackMultiplier,
+    );
   }
 }
 
@@ -370,6 +476,7 @@ export function applyDamageToEnemy(
   sourceX: number,
   sourceY: number,
   callbacks: CombatCallbacks,
+  knockbackMultiplier = 1,
 ): void {
   const damage = Math.max(1, rawAttack - enemy.defense);
   enemy.hp = Math.max(0, enemy.hp - damage);
@@ -380,8 +487,8 @@ export function applyDamageToEnemy(
   const dx = enemy.x - sourceX;
   const dy = enemy.y - sourceY;
   const dist = Math.hypot(dx, dy) || 1;
-  enemy.knockbackVx = (dx / dist) * COMBAT_CONFIG.enemyKnockbackSpeed;
-  enemy.knockbackVy = (dy / dist) * COMBAT_CONFIG.enemyKnockbackSpeed;
+  enemy.knockbackVx = (dx / dist) * COMBAT_CONFIG.enemyKnockbackSpeed * knockbackMultiplier;
+  enemy.knockbackVy = (dy / dist) * COMBAT_CONFIG.enemyKnockbackSpeed * knockbackMultiplier;
 
   // Interrupt telegraph/lunge on hit
   if (enemy.aiState === 'telegraph' || enemy.aiState === 'lunge') {

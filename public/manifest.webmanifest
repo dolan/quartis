@@ -1,0 +1,9 @@
+{
+  "name": "Quartis",
+  "short_name": "Quartis",
+  "description": "2.5D hard-sci-fi action-adventure RPG set on Terresla",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117"
+}

@@ -24,7 +24,7 @@ Terresla's crust was stripped clean of Imperial-grade ballast epochs before huma
   - **5 Multi-Tier 2.5D Dungeons:** *Stratoa* (ancient basalt lava tubes), *Aquatis* (flooded cold-sink basin), *Magmasa* (active mantle hotspot kilns), *Quartis Depths* (sealed crystal karst), and *Dead Drop* (primary Lattice relay).
 - **True 2.5D Elevation (`z = 0, 1, 2`):** Overpass bridges (walk over or underneath), bidirectional stairs, parabolic one-way cliff drop ledges, and translucent overhanging tree canopies.
 - **Hard-Sci-Fi "Five Failure Modes" Puzzle & Hazard Grammar:** Dungeons and traps are grounded in real containment failure physics—*Eddy-Hotspot Quench*, *Flux Slip*, *Spallation & Dusting*, *Hysteresis Creep*, and *Dielectric / Liner Arcing*—countered via busbar grounding switches and Matter Printer upgrades.
-- **Real-Time Combat & Active Weapon Switching:** Cleaved utility blades, drop-scooping boomerang, and nanite-fed collimated ranged weapons (such as the Level 3 *Syndicate Particle Lance* dropped by Stratoa Mini-Boss *Vanguard Lancer Voss*).
+- **Real-Time Combat & Active Weapon Switching:** Cleaved utility blades with a **360° Charged Spin Cleave** (hold Attack to charge, release to spin), drop-scooping boomerang, and nanite-fed collimated ranged weapons (such as the Level 3 *Syndicate Particle Lance* dropped by Stratoa Mini-Boss *Vanguard Lancer Voss*).
 - **Zelda-Style Pause Screen (`I` / `L` / `M`):**
   - **Status & Inventory (`I` / `Tab`):** Character stats, active weapon switcher, permanent Matter Printer rigging, salvage, context-sensitive local dungeon keycards/breakers/artifacts, and a **3-slot local Save / Load Colony Ledger** (restoring at your current dungeon's entrance or back home in *Your Quarters* in Charterdown).
   - **Permanent Lore Archive (`L`):** Multi-page reader storing physical diaries, monographs, and field logs discovered in the world (while living colonists must be visited in person).
@@ -39,6 +39,7 @@ Terresla's crust was stripped clean of Imperial-grade ballast epochs before huma
 | :--- | :--- | :--- | :--- |
 | **Move** | `WASD` or Arrow Keys | Left Stick / D-Pad | Drag anywhere on **left half** of screen |
 | **Primary Attack** (Blade / Particle Beam) | `J` or `Space` | `A` (Bottom Face) | Tap **right half** of screen |
+| **Charged Spin Cleave** (360° Melee) | Hold `J` or `Space`, then release | Hold `A`, then release | Hold **right half** of screen, then release |
 | **Secondary Item** (Boomerang) | `K` or `Shift` | `B` (Right Face) | Tap & slide thumb right (`≥ 20px`) on **right half** |
 | **Interact / Read / Breaker Switch** | `E` | `X` (Left Face) | Auto-triggers on approach (or tap modal) |
 | **Status, Inventory & Save/Load** | `I` or `Tab` | — | Top-right `INV` pill |

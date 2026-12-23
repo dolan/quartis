@@ -57,21 +57,27 @@ export function drawPlayerSprite(
 
   const walkBob = player.moving && !player.hop.active ? Math.sin(player.animTime * 15) * 1.0 : 0;
   const drawY = py - liftY + Math.round(walkBob);
+  const displayFacing = getPlayerDisplayFacing(player);
 
   const charKey = avatar === 'female' ? 'player_female' : 'player_male';
   const pixelSprite =
-    player.moving && !player.hop.active
-      ? getCharacterWalkFrame(charKey, player.facing, player.animTime, 4, 9)
-      : getCharacterRotationSprite(charKey, player.facing);
+    player.moving && !player.hop.active && !(player.attack.active && player.attack.kind === 'spin')
+      ? getCharacterWalkFrame(charKey, displayFacing, player.animTime, 4, 9)
+      : getCharacterRotationSprite(charKey, displayFacing);
 
   if (pixelSprite) {
     ctx.save();
     ctx.translate(px, drawY);
+    drawSpinStatusRing(ctx, player);
     const w = pixelSprite.naturalWidth || 32;
     const h = pixelSprite.naturalHeight || 32;
     ctx.drawImage(pixelSprite, Math.round(-w / 2), Math.round(-h / 2 - 4));
     if (player.attack.active && player.attack.phase !== 'recovery') {
-      drawMeleeSwingArc(ctx, player);
+      if (player.attack.kind === 'spin') {
+        drawSpinCleaveArc(ctx, player);
+      } else {
+        drawMeleeSwingArc(ctx, player);
+      }
     }
     ctx.restore();
     return;
@@ -79,6 +85,7 @@ export function drawPlayerSprite(
 
   ctx.save();
   ctx.translate(px, drawY);
+  drawSpinStatusRing(ctx, player);
 
   const isFemale = avatar === 'female';
   const tunicMain = isFemale ? '#10b981' : '#2563eb';
@@ -131,7 +138,11 @@ export function drawPlayerSprite(
   }
 
   if (player.attack.active && player.attack.phase !== 'recovery') {
-    drawMeleeSwingArc(ctx, player);
+    if (player.attack.kind === 'spin') {
+      drawSpinCleaveArc(ctx, player);
+    } else {
+      drawMeleeSwingArc(ctx, player);
+    }
   }
 
   ctx.restore();
@@ -361,6 +372,113 @@ function drawFacingChevron(
   }
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
+}
+
+const CLOCKWISE_FACINGS: readonly Direction[] = ['down', 'left', 'up', 'right'];
+
+function getPlayerDisplayFacing(player: PlayerEntity): Direction {
+  if (player.attack.active && player.attack.kind === 'spin' && player.attack.phase === 'active') {
+    const progress = 1 - Math.max(0, player.attack.timerMs / COMBAT_CONFIG.spinActiveMs);
+    const startIdx = CLOCKWISE_FACINGS.indexOf(player.attack.facing);
+    const step = Math.floor(progress * 4) % 4;
+    return CLOCKWISE_FACINGS[(startIdx + step) % 4] ?? player.facing;
+  }
+  return player.facing;
+}
+
+function drawSpinStatusRing(ctx: CanvasRenderingContext2D, player: PlayerEntity): void {
+  // 1. Inductive charge-up ring (shown after brief hold grace so quick taps stay clean)
+  if (player.spinChargeMs > 120 && !player.attack.active) {
+    const ratio = Math.min(1, player.spinChargeMs / COMBAT_CONFIG.spinChargeDurationMs);
+    const ready = ratio >= 1;
+    const pulse = 0.72 + Math.sin(player.animTime * 18) * 0.25;
+
+    ctx.save();
+    // Subtle ground glow
+    ctx.fillStyle = ready
+      ? `rgba(250, 204, 21, ${0.18 * pulse})`
+      : `rgba(56, 189, 248, ${0.1 + ratio * 0.12})`;
+    ctx.beginPath();
+    ctx.arc(0, 3, ready ? 17 : 14, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Progress arc
+    ctx.beginPath();
+    ctx.arc(0, 3, 15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+    ctx.strokeStyle = ready ? `rgba(250, 204, 21, ${pulse})` : 'rgba(56, 189, 248, 0.9)';
+    ctx.lineWidth = ready ? 2.5 : 2;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // Ready glint spark at blade side
+    if (ready) {
+      const sparkAngle = player.animTime * 8;
+      const sx = Math.cos(sparkAngle) * 15;
+      const sy = 3 + Math.sin(sparkAngle) * 15;
+      ctx.fillStyle = '#fef9c3';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // 2. Subtle thermal dissipation bar during post-spin cooldown
+  if (player.spinCooldownMs > 0 && !player.attack.active) {
+    const coolRatio = Math.max(0, Math.min(1, player.spinCooldownMs / COMBAT_CONFIG.spinCooldownMs));
+    const barW = 18;
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+    ctx.fillRect(-barW / 2 - 1, 11, barW + 2, 3.5);
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.85)';
+    ctx.fillRect(-barW / 2, 11.75, Math.round(barW * coolRatio), 2);
+    ctx.restore();
+  }
+}
+
+function drawSpinCleaveArc(ctx: CanvasRenderingContext2D, player: PlayerEntity): void {
+  const startAngle = facingToAngle(player.attack.facing);
+  const progress = 1 - Math.max(0, player.attack.timerMs / COMBAT_CONFIG.spinActiveMs);
+  const radius = COMBAT_CONFIG.spinRangePx;
+  const headAngle = startAngle + progress * Math.PI * 2.35;
+  const trailStart = headAngle - Math.PI * 1.45;
+  const fade = Math.max(0.25, 1 - progress * 0.45);
+
+  ctx.save();
+  // Outer shockwave boundary ring
+  ctx.beginPath();
+  ctx.arc(0, -1, radius, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(56, 189, 248, ${0.28 * fade})`;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Wide cyan-amber whirlwind sweep trail
+  ctx.beginPath();
+  ctx.arc(0, -1, radius - 3, trailStart, headAngle);
+  ctx.strokeStyle = `rgba(56, 189, 248, ${0.78 * fade})`;
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  // Hot white-gold leading edge
+  ctx.beginPath();
+  ctx.arc(0, -1, radius - 2, headAngle - Math.PI * 0.65, headAngle);
+  ctx.strokeStyle = `rgba(254, 249, 195, ${0.95 * fade})`;
+  ctx.lineWidth = 3.5;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  // Spinning blade streak
+  const bladeX = Math.cos(headAngle) * (radius + 2);
+  const bladeY = -1 + Math.sin(headAngle) * (radius + 2);
+  ctx.beginPath();
+  ctx.moveTo(Math.cos(headAngle) * 8, -1 + Math.sin(headAngle) * 8);
+  ctx.lineTo(bladeX, bladeY);
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 3;
+  ctx.stroke();
   ctx.restore();
 }
 

@@ -46,13 +46,14 @@
 ---
 
 ## 4. Input System (Keyboard, Gamepad & Invisible Touch)
-All input sources normalize in `src/input/InputManager.ts` into `InputState` (`moveX`, `moveY`, `attackPressed`, `itemPressed`, `interactPressed`).
+All input sources normalize in `src/input/InputManager.ts` into `InputState` (`moveX`, `moveY`, `attackPressed`, `attackHeld`, `itemPressed`, `interactPressed`).
 
-* **Hardware Inputs:** `WASD` / Arrows / Gamepad D-pad & Left Stick; Primary Attack (`J` / `Space` / Gamepad A); Secondary Item (`K` / `Shift` / Gamepad B); Interact (`E` / Gamepad X); Inventory (`I` / `Tab`); Lore Archive (`L`); World/Dungeon Map (`M`); Close/Resume (`Escape`); Debug overlays (`F2`, `F3`).
-* **Invisible Mobile Touch (`src/input/TouchController.ts`):**
+* **Hardware Inputs:** `WASD` / Arrows / Gamepad D-pad & Left Stick; Primary Attack (`J` / `Space` / Gamepad A; hold for Charged Spin Cleave with melee blades); Secondary Item (`K` / `Shift` / Gamepad B); Interact (`E` / Gamepad X); Inventory (`I` / `Tab`); Lore Archive (`L`); World/Dungeon Map (`M`); Close/Resume (`Escape`); Debug overlays (`F2`, `F3`).
+* **Invisible Mobile Touch (`src/input/TouchController.ts`) & Native App-Shell Lock:**
   * Zero virtual controls on screen during normal play (`debugOverlay: false`).
   * Left half: Dynamic D-Pad with axial deadzone and anchor leashing (`dpadDeadzonePx: 12`, `dpadMaxRadiusPx: 48`).
-  * Right half: Thumb Rocker (`rockerThresholdPx: 20`, `rockerGraceMs: 0`) firing Primary Attack on touch-down and Secondary Action once per right slide. Independent multi-touch tracking via `pointerId`.
+  * Right half: Thumb Rocker (`rockerThresholdPx: 20`, `rockerGraceMs: 0`) firing Primary Attack on touch-down, holding (`attackHeld`) to charge the 360° Spin Cleave, and triggering Secondary Action once per right slide. Independent multi-touch tracking via `pointerId`.
+  * **Viewport & Browser-Gesture Lock (`index.html`, `public/manifest.webmanifest`, `src/style.css`, `src/input/InputManager.ts`):** Locks `html, body, #app` to `position: fixed; inset: 0; height: 100dvh; overscroll-behavior: none; touch-action: none; -webkit-touch-callout: none;` alongside non-passive (`{ passive: false }`) `touchstart`/`touchmove`/`gesturestart`/`gesturechange`/`contextmenu` cancellation on `#game-canvas` and standalone PWA meta/manifest tags so edge-swipes never trigger browser back/forward navigation, pull-to-refresh, pinch-zoom, or rubber-band scroll. Modal pause panels preserve isolated vertical scroll (`touch-action: pan-y; overscroll-behavior: contain;`).
 
 ---
 
@@ -140,7 +141,8 @@ export interface DungeonProgress {
 }
 ~~~
 * **Combat & Weapon Switching (`src/config/game.ts`, `src/systems/Combat.ts`):**
-  * **Melee Weapons (`weaponKind: 'melee'`):** Slash arc (`45/125/110 ms`, `30 px` reach, zero nanite draw; starter: *Colonial Utility Blade*).
+  * **Melee Weapons (`weaponKind: 'melee'`):** Quick slash arc (`45/125/110 ms`, `30 px` reach, zero nanite draw; starter: *Colonial Utility Blade*).
+  * **Charged Spin Attack — Inductive Spin Cleave (`weaponKind: 'melee'`):** Holding Primary Attack (`attackHeld` on keyboard `J`/`Space`, gamepad `A`, or mobile right-half hold) charges the blade's inductive edge capacitor over `650 ms` (at `0.65×` braced move speed with a radial charge ring + ready spark). Releasing at full charge unleashes a 360° whirlwind cleave (`50 px` radius, `260 ms` active + `140 ms` recovery, `2.0×` damage, `1.45×` knockback, same-`z` collision, clockwise 4-direction sprite spin) followed by a `1800 ms` thermal dissipation cooldown before charging again (quick melee slashes remain available during cooldown). Early release, hit-stun, ledge hops, or switching to a particle beam cleanly cancels charge.
   * **Powered Ranged Weapons (`weaponKind: 'particle_beam'`):** Primary Attack fires a collimated particle beam bolt (`420 px/s`, `224 px` max range, `240 ms` cooldown, same-`z` collision with enemies and walls) that deducts `weapon.naniteCost` (default `8%`) from `playerState.naniteFuel` per shot. Insufficient nanites trigger a diegetic low-fuel alert instead of firing. Example: Level 3 *Syndicate Particle Lance* (`+8 ATK`, `minLevel: 3`, `8%` nanites/shot).
   * **Secondary Boomerang:** Single-active boomerang (`280 px/s`, `180 ms` cooldown, `0.75×` damage, scoops drops on same `z`).
   * **Hit Response & AI:** `600 ms` blinking i-frames, telegraphed lunging enemies across 6 archetypes (`stalker`, `pirate`, `basalt_mite`, `basin_leviathan`, `kiln_drone`, `karst_sentinel`).
