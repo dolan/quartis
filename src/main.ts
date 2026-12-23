@@ -204,6 +204,16 @@ const btnTouchDebug = document.getElementById('btn-touch-debug') as HTMLButtonEl
 const btnRareBoost = document.getElementById('btn-rare-boost') as HTMLButtonElement | null;
 const btnReset = document.getElementById('btn-reset') as HTMLButtonElement | null;
 
+const IS_DEV_MODE = Boolean(import.meta.env.DEV);
+if (!IS_DEV_MODE) {
+  // Hide dev/testing controls in production builds
+  if (selectMap) selectMap.hidden = true;
+  if (btnTouchDebug) btnTouchDebug.hidden = true;
+  if (btnRareBoost) btnRareBoost.hidden = true;
+  if (btnReset) btnReset.hidden = true;
+  if (drawerStats) drawerStats.hidden = true;
+}
+
 if (selectMap) {
   const groups: Array<{ label: string; filter: (e: (typeof WORLD_MAPS)[number]) => boolean }> = [
     { label: 'Key Overworld Landmarks', filter: (e) => e.category === 'overworld' && Boolean(e.featured) },
@@ -491,11 +501,11 @@ window.addEventListener('keydown', (e) => {
     } else if (drawerOpen) {
       setDrawerOpen(false);
     }
-  } else if (e.code === 'F2') {
+  } else if (IS_DEV_MODE && e.code === 'F2') {
     e.preventDefault();
     engine.toggleTouchDebug();
     syncToolbar();
-  } else if (e.code === 'F3') {
+  } else if (IS_DEV_MODE && e.code === 'F3') {
     e.preventDefault();
     engine.toggleRareDropBoost();
     syncToolbar();

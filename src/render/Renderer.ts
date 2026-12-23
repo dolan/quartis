@@ -473,7 +473,8 @@ export class Renderer {
     }
 
     // Diegetic zone landmarks (world-space)
-    if (map.data.zoneLabels && map.data.zoneLabels.length > 0) {
+    // Ultra-descriptive floating zone labels are shown only in dev mode so production play stays clean
+    if (import.meta.env.DEV && map.data.zoneLabels && map.data.zoneLabels.length > 0) {
       this.renderZoneLabels(ctx, map.data.zoneLabels);
     }
 
