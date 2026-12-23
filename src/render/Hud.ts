@@ -388,7 +388,7 @@ export class HudRenderer {
     const x = 10;
     const y = 10;
     const w = 236;
-    const h = 92;
+    const h = 108;
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
     roundRect(ctx, x, y, w, h, 8);
@@ -428,31 +428,45 @@ export class HudRenderer {
 
     const atk = getEffectiveAttack(playerState);
     const def = getEffectiveDefense(playerState);
-    const activeWpn = playerState.equipment.weapon;
-    const wpnTag =
-      activeWpn?.weaponKind === 'railgun'
-        ? ` [CELL ${Math.round(playerState.railgunCharge)}%]`
-        : activeWpn
-          ? ` [${activeWpn.name}]`
-          : '';
     ctx.font = '10px ui-monospace, monospace';
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillText(`ATK ${atk}  DEF ${def}  XP ${playerState.xp}/${playerState.xpToNext}${wpnTag}`, barX, y + 63);
+    ctx.fillText(
+      `ATK ${atk}  DEF ${def}  XP ${playerState.xp}/${playerState.xpToNext}`,
+      barX,
+      y + 63,
+      barW,
+    );
+
+    const activeWpn = playerState.equipment.weapon;
+    const wpnName = activeWpn ? activeWpn.name : 'Unarmed';
+    const wpnSuffix =
+      activeWpn?.weaponKind === 'railgun'
+        ? ` • CELL ${Math.round(playerState.railgunCharge)}%`
+        : activeWpn?.weaponKind === 'particle_beam'
+          ? ` • FUEL ${Math.round(playerState.naniteFuel)}%`
+          : '';
+    ctx.fillStyle =
+      activeWpn?.weaponKind === 'railgun'
+        ? '#fb923c'
+        : activeWpn?.weaponKind === 'particle_beam'
+          ? '#38bdf8'
+          : '#e2e8f0';
+    ctx.fillText(`WPN: ${wpnName}${wpnSuffix}`, barX, y + 79, barW);
 
     ctx.fillStyle = '#facc15';
-    ctx.fillText(`G:${playerState.gold}`, barX, y + 80);
+    ctx.fillText(`G:${playerState.gold}`, barX, y + 96);
 
     ctx.fillStyle = '#fbbf24';
-    ctx.fillText(`KEY:${keysHeld}`, barX + 48, y + 80);
+    ctx.fillText(`KEY:${keysHeld}`, barX + 48, y + 96);
 
     ctx.fillStyle = '#fb923c';
-    ctx.fillText(`MET:${playerState.rareDrops.meteors}`, barX + 98, y + 80);
+    ctx.fillText(`MET:${playerState.rareDrops.meteors}`, barX + 98, y + 96);
 
     ctx.fillStyle = '#c084fc';
-    ctx.fillText(`ORB:${playerState.rareDrops.astralOrbs}`, barX + 148, y + 80);
+    ctx.fillText(`ORB:${playerState.rareDrops.astralOrbs}`, barX + 148, y + 96);
 
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText(`FOE:${enemiesRemaining}`, barX + 194, y + 80);
+    ctx.fillText(`FOE:${enemiesRemaining}`, barX + 194, y + 96);
   }
 
   private drawInteractPrompt(

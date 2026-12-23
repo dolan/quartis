@@ -869,6 +869,36 @@ export class Renderer {
           break;
         }
 
+        // Check if this portal tile is armed with a lethal Scuttle Charge (e.g., Dead Drop Focal Core)
+        const armedPortal = (map.data.portals ?? []).find(
+          (p) =>
+            p.lethalUnlessSwitchId &&
+            p.z === z &&
+            tx >= p.tileX &&
+            tx < p.tileX + (p.width ?? 1) &&
+            ty >= p.tileY &&
+            ty < p.tileY + (p.height ?? 1) &&
+            !map.isSwitchTriggered(
+              p.lethalUnlessSwitchId,
+              p.lethalDungeonId ?? map.data.dungeonId,
+              dungeonState,
+            ),
+        );
+        if (armedPortal) {
+          drawBaseGround();
+          const warnPulse = 0.45 + Math.sin(timeSec * 10) * 0.4;
+          ctx.fillStyle = `rgba(239, 68, 68, ${warnPulse})`;
+          ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+          const bombImg = getPropSprite('prop_scuttle_charge');
+          if (bombImg) {
+            ctx.drawImage(bombImg, px, py - 2, TILE_SIZE, TILE_SIZE);
+          }
+          break;
+        }
+
         // Glowing Underworld / Relay Entrance Shaft
         const shaftImg = getTerrainTile('portal_shaft');
         const pulse = 0.55 + Math.sin(timeSec * 4.5) * 0.3;

@@ -537,9 +537,17 @@ export function drawEnemySprite(ctx: CanvasRenderingContext2D, enemy: EnemyEntit
   const bob = Math.sin(enemy.animTime * 9) * 1.5;
   const hitFlash = enemy.hitFlashMs > 0;
 
-  const enemyCharKey = enemy.isMiniBoss
-    ? 'enemy_miniboss_voss'
-    : `enemy_${enemy.archetype}`;
+  const BOSS_SPRITE_BY_ID: Record<string, string> = {
+    str_miniboss_voss: 'enemy_miniboss_voss',
+    aq_miniboss_vane: 'enemy_miniboss_vane',
+    mag_miniboss_korv: 'enemy_miniboss_korv',
+    q_miniboss_sael: 'enemy_miniboss_sael',
+    dd_miniboss_halvek: 'enemy_miniboss_halvek',
+    dd_boss_warlord: 'enemy_boss_warlord',
+  };
+  const enemyCharKey =
+    BOSS_SPRITE_BY_ID[enemy.id] ??
+    (enemy.isMiniBoss ? 'enemy_miniboss_voss' : `enemy_${enemy.archetype}`);
   const pixelEnemyImg = getCharacterRotationSprite(enemyCharKey, enemy.facing);
 
   if (pixelEnemyImg) {
