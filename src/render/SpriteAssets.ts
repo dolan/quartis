@@ -168,6 +168,14 @@ const PROP_KEYS = [
   'readable_book',
   'readable_log',
   'readable_note',
+  'pillar_column',
+  'portal_door',
+  'portal_gate',
+  'switch_off',
+  'switch_on',
+  'furniture_cot',
+  'furniture_workbench',
+  'furniture_locker',
 ] as const;
 
 const TILE_KEYS = [
@@ -186,6 +194,18 @@ const TILE_KEYS = [
   'road_stone',
   'water_deep',
   'lava_molten',
+  'wall_stone',
+  'wall_metal',
+  'cliff_rock',
+  'roof_russet',
+  'roof_olive',
+  'roof_slate',
+  'roof_teal',
+  'building_wall',
+  'bridge_plank',
+  'stairs_stone',
+  'portal_shaft',
+  'door_locked',
 ] as const;
 
 /**

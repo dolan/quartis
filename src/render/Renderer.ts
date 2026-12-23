@@ -901,43 +901,62 @@ export class Renderer {
 
         if (v === 20) {
           // Warm lit Building Doorway Threshold / Interior Exit Mat
-          ctx.fillStyle = '#475569';
-          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-          ctx.fillStyle = '#92400e';
-          ctx.fillRect(px + 5, py + 3, TILE_SIZE - 10, TILE_SIZE - 6);
-          const warm = 0.72 + Math.sin(timeSec * 3) * 0.18;
-          ctx.fillStyle = `rgba(253, 224, 71, ${warm})`;
-          ctx.fillRect(px + 8, py + 6, TILE_SIZE - 16, TILE_SIZE - 12);
-          ctx.fillStyle = '#451a03';
-          ctx.fillRect(px + 20, py + 15, 3, 3);
+          drawBaseGround();
+          const doorImg = getPropSprite('portal_door');
+          if (doorImg) {
+            ctx.drawImage(doorImg, px, py, TILE_SIZE, TILE_SIZE);
+          } else {
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = '#92400e';
+            ctx.fillRect(px + 5, py + 3, TILE_SIZE - 10, TILE_SIZE - 6);
+            const warm = 0.72 + Math.sin(timeSec * 3) * 0.18;
+            ctx.fillStyle = `rgba(253, 224, 71, ${warm})`;
+            ctx.fillRect(px + 8, py + 6, TILE_SIZE - 16, TILE_SIZE - 12);
+          }
           break;
         }
 
         if (v === 30) {
           // Dragon-Warrior-style Overworld Settlement Gate Archway
-          ctx.fillStyle = '#475569';
-          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-          ctx.fillStyle = '#1e293b';
-          ctx.fillRect(px + 4, py + 4, TILE_SIZE - 8, TILE_SIZE - 4);
-          ctx.fillStyle = '#f59e0b';
-          ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, 4);
-          const glow = 0.6 + Math.sin(timeSec * 3.5) * 0.25;
-          ctx.fillStyle = `rgba(253, 224, 71, ${glow})`;
-          ctx.fillRect(px + 9, py + 10, TILE_SIZE - 18, TILE_SIZE - 12);
+          const roadImg = getTerrainTile('road_stone');
+          if (roadImg) {
+            ctx.drawImage(roadImg, px, py, TILE_SIZE, TILE_SIZE);
+          } else {
+            drawBaseGround();
+          }
+          const gateImg = getPropSprite('portal_gate');
+          if (gateImg) {
+            ctx.drawImage(gateImg, px, py, TILE_SIZE, TILE_SIZE);
+          } else {
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(px + 4, py + 4, TILE_SIZE - 8, TILE_SIZE - 4);
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, 4);
+          }
           break;
         }
 
-        // Glowing Underworld / Relay Entrance Pad
+        // Glowing Underworld / Relay Entrance Shaft
+        const shaftImg = getTerrainTile('portal_shaft');
         const pulse = 0.55 + Math.sin(timeSec * 4.5) * 0.3;
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-        ctx.fillStyle = `rgba(56, 189, 248, ${pulse})`;
-        ctx.fillRect(px + 5, py + 5, TILE_SIZE - 10, TILE_SIZE - 10);
-        ctx.fillStyle = '#e0f2fe';
-        ctx.fillRect(px + 11, py + 11, TILE_SIZE - 22, TILE_SIZE - 22);
+        if (shaftImg) {
+          ctx.drawImage(shaftImg, px, py, TILE_SIZE, TILE_SIZE);
+          ctx.fillStyle = `rgba(125, 211, 252, ${pulse * 0.25})`;
+          ctx.fillRect(px + 6, py + 6, TILE_SIZE - 12, TILE_SIZE - 12);
+        } else {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+          ctx.fillStyle = `rgba(56, 189, 248, ${pulse})`;
+          ctx.fillRect(px + 5, py + 5, TILE_SIZE - 10, TILE_SIZE - 10);
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillRect(px + 11, py + 11, TILE_SIZE - 22, TILE_SIZE - 22);
+        }
         break;
       }
 
@@ -981,28 +1000,36 @@ export class Renderer {
         const v = cell.variant ?? 0;
         const isWallRow = v >= 10;
         const roofIdx = v % 10;
-        const roofColors = ['#8c462b', '#4d5e36', '#475569', '#0e5a73'];
         if (!isWallRow) {
-          // Sloped colonial-industrial roof paneling
-          ctx.fillStyle = roofColors[roofIdx % roofColors.length];
-          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-          ctx.fillRect(px, py + 2, TILE_SIZE, 3);
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-          ctx.fillRect(px, py + TILE_SIZE - 4, TILE_SIZE, 4);
-          ctx.fillRect(px + 15, py, 2, TILE_SIZE);
+          const roofKeys = ['roof_russet', 'roof_olive', 'roof_slate', 'roof_teal'] as const;
+          const roofImg = getTerrainTile(roofKeys[roofIdx % roofKeys.length]);
+          if (roofImg) {
+            ctx.drawImage(roofImg, px, py, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+            ctx.fillRect(px, py + TILE_SIZE - 3, TILE_SIZE, 3);
+          } else {
+            const roofColors = ['#8c462b', '#4d5e36', '#475569', '#0e5a73'];
+            ctx.fillStyle = roofColors[roofIdx % roofColors.length];
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+            ctx.fillRect(px, py + 2, TILE_SIZE, 3);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+            ctx.fillRect(px, py + TILE_SIZE - 4, TILE_SIZE, 4);
+          }
         } else {
-          // Building facade wall with warm lit amber window
-          ctx.fillStyle = '#334155';
-          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-          ctx.fillStyle = '#475569';
-          ctx.fillRect(px + 1, py + 2, TILE_SIZE - 2, TILE_SIZE - 6);
-          ctx.fillStyle = '#1e293b';
-          ctx.fillRect(px + 7, py + 7, 18, 12);
-          ctx.fillStyle = '#fbbf24';
-          ctx.fillRect(px + 9, py + 9, 14, 8);
-          ctx.fillStyle = '#334155';
-          ctx.fillRect(px + 15, py + 9, 2, 8);
+          const bWallImg = getTerrainTile('building_wall');
+          if (bWallImg) {
+            ctx.drawImage(bWallImg, px, py, TILE_SIZE, TILE_SIZE);
+          } else {
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(px + 1, py + 2, TILE_SIZE - 2, TILE_SIZE - 6);
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(px + 7, py + 7, 18, 12);
+            ctx.fillStyle = '#fbbf24';
+            ctx.fillRect(px + 9, py + 9, 14, 8);
+          }
         }
         break;
       }
@@ -1012,112 +1039,119 @@ export class Renderer {
         const triggered =
           cell.switchMeta &&
           map.isSwitchTriggered(cell.switchMeta.switchId, cell.switchMeta.dungeonId, dungeonState);
-        ctx.fillStyle = palette.ground[z][0];
-        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(px + 5, py + 5, TILE_SIZE - 10, TILE_SIZE - 10);
-        ctx.strokeStyle = triggered ? '#22c55e' : '#f97316';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(px + 5.5, py + 5.5, TILE_SIZE - 11, TILE_SIZE - 11);
-        ctx.fillStyle = triggered ? '#4ade80' : '#fb923c';
-        ctx.fillRect(px + 10, py + (triggered ? 16 : 9), 12, 7);
+        drawBaseGround();
+        const swImg = getPropSprite(triggered ? 'switch_on' : 'switch_off');
+        if (swImg) {
+          ctx.drawImage(swImg, px, py, TILE_SIZE, TILE_SIZE);
+        } else {
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(px + 5, py + 5, TILE_SIZE - 10, TILE_SIZE - 10);
+          ctx.strokeStyle = triggered ? '#22c55e' : '#f97316';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(px + 5.5, py + 5.5, TILE_SIZE - 11, TILE_SIZE - 11);
+          ctx.fillStyle = triggered ? '#4ade80' : '#fb923c';
+          ctx.fillRect(px + 10, py + (triggered ? 16 : 9), 12, 7);
+        }
         break;
       }
 
       case 'furniture': {
-        ctx.fillStyle = palette.ground[z][0];
-        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+        drawBaseGround();
         const fv = cell.variant ?? 0;
-        if (fv === 0) {
-          // Bunk / stasis cot
+        const furnKey =
+          fv === 0 ? 'furniture_cot' : fv === 1 ? 'furniture_workbench' : 'furniture_locker';
+        const furnImg = getPropSprite(furnKey);
+        if (furnImg) {
+          ctx.drawImage(furnImg, px, py, TILE_SIZE, TILE_SIZE);
+        } else if (fv === 0) {
           ctx.fillStyle = '#475569';
           ctx.fillRect(px + 3, py + 4, TILE_SIZE - 6, TILE_SIZE - 8);
           ctx.fillStyle = '#38bdf8';
           ctx.fillRect(px + 5, py + 11, TILE_SIZE - 10, 14);
-          ctx.fillStyle = '#e2e8f0';
-          ctx.fillRect(px + 6, py + 6, TILE_SIZE - 12, 5);
         } else if (fv === 1) {
-          // Industrial workbench / counter
           ctx.fillStyle = '#78350f';
           ctx.fillRect(px + 2, py + 5, TILE_SIZE - 4, TILE_SIZE - 10);
-          ctx.fillStyle = '#b45309';
-          ctx.fillRect(px + 4, py + 7, TILE_SIZE - 8, TILE_SIZE - 16);
         } else {
-          // Steel supply locker
           ctx.fillStyle = '#334155';
           ctx.fillRect(px + 5, py + 3, TILE_SIZE - 10, TILE_SIZE - 6);
-          ctx.fillStyle = '#64748b';
-          ctx.fillRect(px + 7, py + 5, TILE_SIZE - 14, TILE_SIZE - 10);
-          ctx.fillStyle = '#facc15';
-          ctx.fillRect(px + 19, py + 14, 3, 4);
         }
         break;
       }
 
       case 'wall': {
-        ctx.fillStyle = '#14171f';
-        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-        ctx.fillStyle = palette.wallCap;
-        ctx.fillRect(px, py, TILE_SIZE, 20);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
-        ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, 3);
-        ctx.fillStyle = palette.wallFace;
-        ctx.fillRect(px, py + 20, TILE_SIZE, 12);
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-        ctx.fillRect(px, py + 19, TILE_SIZE, 1);
-        ctx.fillRect(px + 15, py + 20, 1, 12);
+        const useMetalWall =
+          theme === 'interior' ||
+          theme === 'aquatis' ||
+          theme === 'dead_drop' ||
+          theme === 'test_courtyard';
+        const wallImg = getTerrainTile(useMetalWall ? 'wall_metal' : 'wall_stone');
+        if (wallImg) {
+          ctx.drawImage(wallImg, px, py, TILE_SIZE, TILE_SIZE);
+          // Subtle 3/4 wall top-cap bevel & bottom shadow seam so walls pop cleanly from floors
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+          ctx.fillRect(px, py, TILE_SIZE, 2);
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+          ctx.fillRect(px, py + TILE_SIZE - 4, TILE_SIZE, 4);
+        } else {
+          ctx.fillStyle = '#14171f';
+          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+          ctx.fillStyle = palette.wallCap;
+          ctx.fillRect(px, py, TILE_SIZE, 20);
+          ctx.fillStyle = palette.wallFace;
+          ctx.fillRect(px, py + 20, TILE_SIZE, 12);
+        }
         break;
       }
 
       case 'cliff': {
-        const topLip = z === 0 ? palette.ground[1][0] : palette.ground[2][0];
-        ctx.fillStyle = topLip;
-        ctx.fillRect(px, py, TILE_SIZE, 4);
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
-        ctx.fillRect(px, py + 4, TILE_SIZE, 2);
-
-        ctx.fillStyle = palette.cliffMain;
-        ctx.fillRect(px, py + 6, TILE_SIZE, TILE_SIZE - 6);
-        ctx.fillStyle = palette.cliffHi;
-        ctx.fillRect(px + 3, py + 8, 11, 8);
-        ctx.fillRect(px + 18, py + 12, 10, 9);
-        ctx.fillStyle = palette.cliffDark;
-        ctx.fillRect(px + 15, py + 6, 2, TILE_SIZE - 6);
-        ctx.fillRect(px, py + TILE_SIZE - 5, TILE_SIZE, 5);
+        const cliffImg = getTerrainTile('cliff_rock');
+        if (cliffImg) {
+          ctx.drawImage(cliffImg, px, py, TILE_SIZE, TILE_SIZE);
+          const topLip = z === 0 ? palette.ground[1][0] : palette.ground[2][0];
+          ctx.fillStyle = topLip;
+          ctx.fillRect(px, py, TILE_SIZE, 3);
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+          ctx.fillRect(px, py + 3, TILE_SIZE, 2);
+          ctx.fillRect(px, py + TILE_SIZE - 4, TILE_SIZE, 4);
+        } else {
+          const topLip = z === 0 ? palette.ground[1][0] : palette.ground[2][0];
+          ctx.fillStyle = topLip;
+          ctx.fillRect(px, py, TILE_SIZE, 4);
+          ctx.fillStyle = palette.cliffMain;
+          ctx.fillRect(px, py + 6, TILE_SIZE, TILE_SIZE - 6);
+        }
         break;
       }
 
       case 'pillar': {
-        ctx.fillStyle = palette.ground[0][0];
-        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-        ctx.fillStyle = 'rgba(5, 8, 15, 0.45)';
-        ctx.fillRect(px + 3, py + 22, TILE_SIZE - 4, 8);
-        ctx.fillStyle = '#475569';
-        ctx.fillRect(px + 5, py + 2, 22, 24);
-        ctx.fillStyle = '#64748b';
-        ctx.fillRect(px + 6, py + 3, 7, 22);
-        ctx.fillStyle = '#334155';
-        ctx.fillRect(px + 20, py + 3, 6, 22);
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillRect(px + 3, py + 22, 26, 4);
+        drawBaseGround();
+        const pillarImg = getPropSprite('pillar_column');
+        if (pillarImg) {
+          ctx.fillStyle = 'rgba(5, 8, 15, 0.38)';
+          ctx.beginPath();
+          ctx.ellipse(px + 16, py + 26, 12, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.drawImage(pillarImg, px, py - 2, TILE_SIZE, TILE_SIZE);
+        } else {
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(px + 5, py + 2, 22, 24);
+        }
         break;
       }
 
       case 'bridge': {
-        ctx.fillStyle = palette.bridgePlankB;
-        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-
-        for (let i = 0; i < 4; i++) {
-          const sx = px + i * 8;
-          ctx.fillStyle = i % 2 === 0 ? palette.bridgePlankA : palette.bridgePlankB;
-          ctx.fillRect(sx, py, 7, TILE_SIZE);
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-          ctx.fillRect(sx + 7, py, 1, TILE_SIZE);
+        const bridgeImg = getTerrainTile('bridge_plank');
+        if (bridgeImg) {
+          ctx.drawImage(bridgeImg, px, py, TILE_SIZE, TILE_SIZE);
+        } else {
+          ctx.fillStyle = palette.bridgePlankB;
+          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+          for (let i = 0; i < 4; i++) {
+            const sx = px + i * 8;
+            ctx.fillStyle = i % 2 === 0 ? palette.bridgePlankA : palette.bridgePlankB;
+            ctx.fillRect(sx, py, 7, TILE_SIZE);
+          }
         }
-
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
-        ctx.fillRect(px, py + 5, TILE_SIZE, 1);
-        ctx.fillRect(px, py + TILE_SIZE - 6, TILE_SIZE, 1);
 
         if (cell.railings?.north) {
           ctx.fillStyle = '#1e293b';
@@ -1147,39 +1181,34 @@ export class Renderer {
       }
 
       case 'stairs': {
-        const stepCount = 5;
-        const stepH = TILE_SIZE / stepCount;
-        for (let i = 0; i < stepCount; i++) {
-          const sy = py + i * stepH;
-          const shade = 128 - i * 11;
-          ctx.fillStyle = `rgb(${shade}, ${shade + 8}, ${shade + 12})`;
-          ctx.fillRect(px, sy, TILE_SIZE, stepH);
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
-          ctx.fillRect(px, sy + stepH - 1.5, TILE_SIZE, 1.5);
+        const stairsImg = getTerrainTile('stairs_stone');
+        if (stairsImg) {
+          ctx.drawImage(stairsImg, px, py, TILE_SIZE, TILE_SIZE);
+        } else {
+          const stepCount = 5;
+          const stepH = TILE_SIZE / stepCount;
+          for (let i = 0; i < stepCount; i++) {
+            const sy = py + i * stepH;
+            const shade = 128 - i * 11;
+            ctx.fillStyle = `rgb(${shade}, ${shade + 8}, ${shade + 12})`;
+            ctx.fillRect(px, sy, TILE_SIZE, stepH);
+          }
         }
-        ctx.fillStyle = 'rgba(226, 232, 240, 0.38)';
-        ctx.beginPath();
-        ctx.moveTo(px + 16, py + 7);
-        ctx.lineTo(px + 11, py + 13);
-        ctx.lineTo(px + 21, py + 13);
-        ctx.closePath();
-        ctx.fill();
         break;
       }
 
       case 'ledge': {
-        ctx.fillStyle = palette.ground[z][1];
-        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+        drawBaseGround();
         ctx.fillStyle = '#facc15';
-        ctx.globalAlpha = 0.72;
-        ctx.fillRect(px + 2, py + TILE_SIZE - 4, TILE_SIZE - 4, 3);
+        ctx.globalAlpha = 0.65;
+        ctx.fillRect(px + 2, py + TILE_SIZE - 3, TILE_SIZE - 4, 2.5);
         ctx.globalAlpha = 1;
 
         ctx.fillStyle = '#fef08a';
         ctx.beginPath();
-        ctx.moveTo(px + 16, py + TILE_SIZE - 6);
-        ctx.lineTo(px + 11, py + TILE_SIZE - 12);
-        ctx.lineTo(px + 21, py + TILE_SIZE - 12);
+        ctx.moveTo(px + 16, py + TILE_SIZE - 5);
+        ctx.lineTo(px + 12, py + TILE_SIZE - 10);
+        ctx.lineTo(px + 20, py + TILE_SIZE - 10);
         ctx.closePath();
         ctx.fill();
         break;
@@ -1199,18 +1228,15 @@ export class Renderer {
           );
 
         if (isOpen) {
-          ctx.fillStyle = palette.vault;
-          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-          ctx.fillStyle = '#475569';
-          ctx.fillRect(px, py, TILE_SIZE, 4);
-          ctx.fillRect(px, py + TILE_SIZE - 4, TILE_SIZE, 4);
+          drawBaseGround();
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(px, py, TILE_SIZE, 3);
+          ctx.fillRect(px, py + TILE_SIZE - 3, TILE_SIZE, 3);
         } else if (cell.door?.requiredKeyTool) {
           // High-security Phase-Key Containment Bulkhead (crimson-amber EM laser barrier)
-          ctx.fillStyle = '#1e293b';
-          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-          ctx.fillStyle = '#475569';
-          ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-          const pulse = 0.6 + Math.sin(timeSec * 6) * 0.3;
+          const doorImg = getTerrainTile('door_locked');
+          if (doorImg) ctx.drawImage(doorImg, px, py, TILE_SIZE, TILE_SIZE);
+          const pulse = 0.55 + Math.sin(timeSec * 6) * 0.3;
           ctx.fillStyle = `rgba(239, 68, 68, ${pulse})`;
           ctx.fillRect(px + 4, py + 8, TILE_SIZE - 8, 4);
           ctx.fillRect(px + 4, py + 15, TILE_SIZE - 8, 4);
@@ -1220,9 +1246,9 @@ export class Renderer {
           ctx.strokeRect(px + 3.5, py + 3.5, TILE_SIZE - 7, TILE_SIZE - 7);
         } else if (cell.door?.requiresMiniBossDefeated) {
           // Mini-Boss Forward Progress Gate (amber-violet force containment gate)
-          ctx.fillStyle = '#1e1b2e';
-          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-          const pulse = 0.55 + Math.sin(timeSec * 7) * 0.3;
+          const doorImg = getTerrainTile('door_locked');
+          if (doorImg) ctx.drawImage(doorImg, px, py, TILE_SIZE, TILE_SIZE);
+          const pulse = 0.5 + Math.sin(timeSec * 7) * 0.3;
           ctx.fillStyle = `rgba(245, 158, 11, ${pulse})`;
           ctx.fillRect(px + 4, py + 6, TILE_SIZE - 8, 5);
           ctx.fillRect(px + 4, py + 14, TILE_SIZE - 8, 5);
@@ -1231,22 +1257,17 @@ export class Renderer {
           ctx.lineWidth = 1.5;
           ctx.strokeRect(px + 3, py + 3, TILE_SIZE - 6, TILE_SIZE - 6);
         } else {
-          ctx.fillStyle = '#475569';
-          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-          ctx.fillStyle = '#78350f';
-          ctx.fillRect(px + 3, py + 2, TILE_SIZE - 6, TILE_SIZE - 4);
-          ctx.fillStyle = '#92400e';
-          ctx.fillRect(px + 5, py + 4, TILE_SIZE - 10, TILE_SIZE - 8);
-          ctx.fillStyle = '#334155';
-          ctx.fillRect(px + 3, py + 9, TILE_SIZE - 6, 3);
-          ctx.fillRect(px + 3, py + 20, TILE_SIZE - 6, 3);
-          ctx.fillStyle = '#fbbf24';
-          ctx.fillRect(px + 11, py + 11, 10, 10);
-          ctx.fillStyle = '#0f172a';
-          ctx.beginPath();
-          ctx.arc(px + 16, py + 14.5, 2.2, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillRect(px + 14.8, py + 15.5, 2.4, 4);
+          const doorImg = getTerrainTile('door_locked');
+          if (doorImg) {
+            ctx.drawImage(doorImg, px, py, TILE_SIZE, TILE_SIZE);
+          } else {
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(px + 3, py + 2, TILE_SIZE - 6, TILE_SIZE - 4);
+            ctx.fillStyle = '#fbbf24';
+            ctx.fillRect(px + 11, py + 11, 10, 10);
+          }
         }
         break;
       }
