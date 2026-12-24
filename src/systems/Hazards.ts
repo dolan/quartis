@@ -24,31 +24,33 @@ export function evaluateHazardPhase(
 
   switch (hazard.kind) {
     case 'eddy_hotspot': {
-      const cycle = ((t % 3.6) + 3.6) % 3.6;
-      if (cycle < 1.9) return { phase: 'cool', intensity: 0.12 };
-      if (cycle < 2.65) return { phase: 'warning', intensity: (cycle - 1.9) / 0.75 };
+      // Micro-scale 2.4s thermal cycle (no slow macro waiting)
+      const cycle = ((t % 2.4) + 2.4) % 2.4;
+      if (cycle < 1.3) return { phase: 'cool', intensity: 0.12 };
+      if (cycle < 1.85) return { phase: 'warning', intensity: (cycle - 1.3) / 0.55 };
       return { phase: 'active', intensity: 1 };
     }
 
     case 'spallation_vent': {
-      const cycle = ((t % 4.2) + 4.2) % 4.2;
-      if (cycle < 2.3) return { phase: 'cool', intensity: 0.1 };
-      if (cycle < 3.0) return { phase: 'warning', intensity: (cycle - 2.3) / 0.7 };
+      // Micro-scale 2.6s plasma-snow pulse
+      const cycle = ((t % 2.6) + 2.6) % 2.6;
+      if (cycle < 1.45) return { phase: 'cool', intensity: 0.1 };
+      if (cycle < 2.0) return { phase: 'warning', intensity: (cycle - 1.45) / 0.55 };
       return { phase: 'active', intensity: 1 };
     }
 
     case 'dielectric_arc': {
-      const cycle = ((t % 2.8) + 2.8) % 2.8;
-      if (cycle < 1.35) return { phase: 'cool', intensity: 0.1 };
-      if (cycle < 1.9) return { phase: 'warning', intensity: (cycle - 1.35) / 0.55 };
+      // Micro-scale 2.2s wet-busbar arc snap
+      const cycle = ((t % 2.2) + 2.2) % 2.2;
+      if (cycle < 1.15) return { phase: 'cool', intensity: 0.1 };
+      if (cycle < 1.65) return { phase: 'warning', intensity: (cycle - 1.15) / 0.5 };
       return { phase: 'active', intensity: 1 };
     }
 
     case 'hysteresis_pylon': {
-      // Hysteresis creep shrinks safe duration across successive 3-cycle waves unless reset frame is equipped
-      const period = hasHysteresisResetFrame ? 3.8 : 2.9;
-      const wave = Math.floor(t / period) % 3;
-      const safeWindow = hasHysteresisResetFrame ? 2.4 : Math.max(0.85, 1.75 - wave * 0.42);
+      // Compact 2.2s micro-telegraph (widened safe margin with Hysteresis-Reset Frame; can also be shut down via relay switches)
+      const period = 2.2;
+      const safeWindow = hasHysteresisResetFrame ? 1.45 : 1.05;
       const cycle = ((t % period) + period) % period;
       if (cycle < safeWindow) return { phase: 'cool', intensity: 0.15 };
       if (cycle < safeWindow + 0.45) {

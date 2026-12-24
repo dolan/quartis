@@ -447,6 +447,27 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
       if ((spec.col + spec.row) % 2 === 0) {
         chestSpawns.push({ id: `chest_${spec.id}_bush`, tileX: 9, tileY: 8, z: 0, reward: { kind: 'meteor', amount: 1 } });
       }
+      // Compact optional landmark pocket in North Amber Downs [C2]: colony supply cache
+      if (spec.coord === 'C2') {
+        chestSpawns.push({ id: 'chest_C2_supply_pocket', tileX: 30, tileY: 21, z: 0, reward: { kind: 'meteor', amount: 2 } });
+        zoneLabels.push({ text: 'SURVEY CACHE', subtext: 'Transponder Beacon', tileX: 30, tileY: 19.2, z: 0 });
+      }
+    } else if (spec.coord === 'D5') {
+      // Optional Grapple-Reel Culvert Cache pocket in Sumpwell Marshes [D5]
+      fillRect(z0, 27, 18, 35, 24, () => ({ kind: 'ground', variant: 1 }));
+      fillRect(z0, 28, 19, 29, 23, () => ({ kind: 'pit' }));
+      z0[21][26] = { kind: 'pillar' };
+      z0[21][31] = { kind: 'pillar' };
+      chestSpawns.push({ id: 'chest_D5_grapple_orb', tileX: 33, tileY: 21, z: 0, reward: { kind: 'astralOrb', amount: 1 } });
+      zoneLabels.push({ text: 'CULVERT CACHE', subtext: 'Grapple-Reel Across Pit', tileX: 31, tileY: 17.5, z: 0 });
+    } else if (spec.coord === 'E6') {
+      // Optional Karst Fissure Grapple Cache pocket in Karst High Rim [E6]
+      fillRect(z0, 5, 18, 13, 24, () => ({ kind: 'ground', variant: 2 }));
+      fillRect(z0, 8, 19, 9, 23, () => ({ kind: 'pit' }));
+      z0[21][6] = { kind: 'pillar' };
+      z0[21][11] = { kind: 'pillar' };
+      chestSpawns.push({ id: 'chest_E6_fissure_meteors', tileX: 12, tileY: 20, z: 0, reward: { kind: 'meteor', amount: 2 } });
+      zoneLabels.push({ text: 'KARST FISSURE', subtext: 'Grapple Anchor Cache', tileX: 9, tileY: 17.5, z: 0 });
     } else if (spec.hasBridge && (spec.biome === 'wetland' || spec.biome === 'coast' || spec.biome === 'karst')) {
       // PURPOSEFUL VIADUCT BRIDGE over water/chasm (only in wetland/coast/karst, with asymmetric drop + chest)
       fillRect(z0, 16, 4, 23, 10, () => ({ kind: spec.biome === 'karst' ? 'lava' : 'water' }));
@@ -529,6 +550,12 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
     // Biome-distinct natural scatter
     if (spec.coord !== 'A0') {
       applyBiomeScatter(spec, z0, z1, hazards, rng);
+      // Guarantee every chest tile stays walkable and unobstructed by random scatter
+      for (const c of chestSpawns) {
+        if (c.z === 0 && z0[c.tileY]?.[c.tileX] && z0[c.tileY][c.tileX].kind !== 'ground' && z0[c.tileY][c.tileX].kind !== 'accent') {
+          z0[c.tileY][c.tileX] = { kind: 'ground', variant: 0 };
+        }
+      }
     }
   } else {
     // 3. Hand-crafted Major Landmarks (Dragon-Warrior Village Gates, Rough Outposts, Volcano, Outliers)

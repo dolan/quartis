@@ -47,12 +47,18 @@ export function createAquatisMap(): MapDefinition {
 
   // East Wet-Dock Island (z = 0): x = 42..56, y = 27..38
   fillRect(z0, 42, 27, 56, 38, (x, y) => ({ kind: 'ground', variant: (x + y) % 3 }));
+  // Open drainage shaft pit + grapple anchor pillar on East Wet-Dock
+  fillRect(z0, 45, 30, 46, 32, () => ({ kind: 'pit' }));
+  z0[31][48] = { kind: 'pillar' };
 
   // =========================================================================
   // NORTHWEST DRY-MOUNTED PIER (z = 1): x = 5..18, y = 5..14
   // Holds Dry-Mount Isolation Switch (`aq_isolate_sw`)!
   // =========================================================================
   buildPlateau(z0, z1, 5, 5, 18, 14, true);
+  // Open intake shaft pit + grapple anchor pillar on NW Pier (z = 1)
+  fillRect(z1, 12, 9, 13, 11, () => ({ kind: 'pit' }));
+  z1[10][15] = { kind: 'pillar' };
   placeStairs(z0, z1, 7, 15, 9, 15, 0, 1, 'up');
   placeSwitch(
     z1,

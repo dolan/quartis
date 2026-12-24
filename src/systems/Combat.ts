@@ -2,6 +2,8 @@ import { COMBAT_CONFIG } from '../config/game.ts';
 import type {
   DropEntity,
   EnemyEntity,
+  EnemyOrdnanceEffect,
+  EnemyOrdnanceKind,
   PlayerEntity,
   ProjectileEntity,
 } from '../types/entities.ts';
@@ -454,6 +456,14 @@ export function updateProjectiles(
 
       const { tx, ty } = map.worldToTile(nextX, nextY);
       const cell = map.getTile(tx, ty, proj.z);
+
+      // Particle Lance & Magnetic Railgun can also trip remote relay/breaker switches on hit!
+      if (cell.kind === 'switch' && cell.switchMeta) {
+        callbacks.onSwitchHit?.(cell.switchMeta, tx, ty);
+        proj.alive = false;
+        continue;
+      }
+
       const hitSolid =
         !map.inBounds(tx, ty) ||
         cell.kind === 'wall' ||
@@ -669,6 +679,81 @@ export function applyDamageToEnemy(
   }
 }
 
+export function resolveEnemyOrdnanceKind(enemy: EnemyEntity): EnemyOrdnanceKind | null {
+  if (enemy.archetype === 'kiln_drone') return 'thermal_lance';
+  if (enemy.archetype === 'pirate' || enemy.archetype === 'magneto_skimmer') return 'repulsor_mine';
+  if (enemy.archetype === 'karst_sentinel') return 'concussion_thumper';
+  return null;
+}
+
+let nextOrdnanceId = 1;
+
+export function updateEnemyOrdnance(
+  effects: EnemyOrdnanceEffect[],
+  player: PlayerEntity,
+  playerState: PlayerState,
+  dtMs: number,
+  callbacks: CombatCallbacks,
+): void {
+  for (let i = effects.length - 1; i >= 0; i--) {
+    const eff = effects[i];
+    eff.timerMs -= dtMs;
+
+    if (eff.phase === 'telegraph' && eff.timerMs <= 0) {
+      eff.phase = 'active';
+      eff.durationMs = eff.kind === 'thermal_lance' ? 220 : eff.kind === 'concussion_thumper' ? 180 : 150;
+      eff.timerMs = eff.durationMs;
+    }
+
+    if (
+      eff.phase === 'active' &&
+      !eff.hitPlayer &&
+      player.z === eff.z &&
+      !player.hop.active &&
+      !player.pitFall?.active &&
+      !player.grappleReel?.active &&
+      player.iFramesMs <= 0
+    ) {
+      const dx = player.x - eff.x;
+      const dy = player.y - eff.y;
+      const dist = Math.hypot(dx, dy);
+
+      let inside = false;
+      if (eff.kind === 'thermal_lance') {
+        if (dist <= eff.radius + player.radius) {
+          const norm = dist || 1;
+          const dot = (dx / norm) * eff.dirX + (dy / norm) * eff.dirY;
+          inside = dist <= 14 || dot >= Math.cos(0.52);
+        }
+      } else {
+        inside = dist <= eff.radius + player.radius;
+      }
+
+      if (inside) {
+        eff.hitPlayer = true;
+        const dmg = Math.max(1, eff.damage - getEffectiveDefense(playerState));
+        playerState.stats.hp = Math.max(0, playerState.stats.hp - dmg);
+        player.iFramesMs = COMBAT_CONFIG.playerIFramesMs;
+        player.hitStunMs = COMBAT_CONFIG.playerHitStunMs;
+        player.spinChargeMs = 0;
+
+        const norm = dist || 1;
+        const pushX = dist > 1 ? dx / norm : eff.dirX;
+        const pushY = dist > 1 ? dy / norm : eff.dirY;
+        player.knockbackVx = pushX * COMBAT_CONFIG.playerKnockbackSpeed * eff.knockbackMultiplier;
+        player.knockbackVy = pushY * COMBAT_CONFIG.playerKnockbackSpeed * eff.knockbackMultiplier;
+
+        const dmgKind: PlayerDamageKind = eff.kind === 'thermal_lance' ? 'beam' : 'touch';
+        callbacks.onPlayerDamaged(dmg, dmgKind);
+      }
+    }
+
+    if (eff.phase === 'active' && eff.timerMs <= 0) {
+      effects.splice(i, 1);
+    }
+  }
+}
+
 export function updateEnemies(
   enemies: EnemyEntity[],
   player: PlayerEntity,
@@ -678,12 +763,16 @@ export function updateEnemies(
   dt: number,
   dtMs: number,
   callbacks: CombatCallbacks,
+  ordnanceEffects?: EnemyOrdnanceEffect[],
 ): void {
   for (const enemy of enemies) {
     if (enemy.hp <= 0) continue;
 
     enemy.animTime += dt;
     if (enemy.hitFlashMs > 0) enemy.hitFlashMs = Math.max(0, enemy.hitFlashMs - dtMs);
+    if ((enemy.ordnanceCooldownMs ?? 0) > 0) {
+      enemy.ordnanceCooldownMs = Math.max(0, (enemy.ordnanceCooldownMs ?? 0) - dtMs);
+    }
 
     if (enemy.hop.active) {
       updateLedgeHop(enemy, dt);
@@ -802,6 +891,93 @@ export function updateEnemies(
           enemy.aiState = 'patrol';
           pickNextPatrolTarget(enemy);
           break;
+        }
+
+        if (ordnanceEffects && sameLayer && (enemy.ordnanceCooldownMs ?? 0) <= 0) {
+          const ordKind = resolveEnemyOrdnanceKind(enemy);
+          if (ordKind === 'thermal_lance' && distToPlayer <= 84) {
+            const norm = distToPlayer || 1;
+            const dirX = toPlayerX / norm;
+            const dirY = toPlayerY / norm;
+            ordnanceEffects.push({
+              id: `ord_${nextOrdnanceId++}`,
+              kind: 'thermal_lance',
+              sourceEnemyId: enemy.id,
+              x: enemy.x,
+              y: enemy.y,
+              dirX,
+              dirY,
+              z: enemy.z,
+              radius: 66,
+              damage: Math.max(4, Math.round(enemy.attack * 0.95)),
+              knockbackMultiplier: 1.0,
+              phase: 'telegraph',
+              timerMs: 520,
+              durationMs: 520,
+              hitPlayer: false,
+            });
+            enemy.ordnanceCooldownMs = 2400;
+            enemy.facing = resolveCardinalFacing(dirX, dirY, enemy.facing);
+            enemy.aiState = 'recover';
+            enemy.stateTimerMs = 540;
+            enemy.vx = 0;
+            enemy.vy = 0;
+            break;
+          }
+          if (ordKind === 'repulsor_mine' && distToPlayer >= 36 && distToPlayer <= 118) {
+            const norm = distToPlayer || 1;
+            const dropX = enemy.x + (toPlayerX / norm) * Math.min(distToPlayer, 68);
+            const dropY = enemy.y + (toPlayerY / norm) * Math.min(distToPlayer, 68);
+            ordnanceEffects.push({
+              id: `ord_${nextOrdnanceId++}`,
+              kind: 'repulsor_mine',
+              sourceEnemyId: enemy.id,
+              x: dropX,
+              y: dropY,
+              dirX: toPlayerX / norm,
+              dirY: toPlayerY / norm,
+              z: enemy.z,
+              radius: 38,
+              damage: Math.max(3, Math.round(enemy.attack * 0.7)),
+              knockbackMultiplier: 1.65,
+              phase: 'telegraph',
+              timerMs: 650,
+              durationMs: 650,
+              hitPlayer: false,
+            });
+            enemy.ordnanceCooldownMs = 2900;
+            enemy.aiState = 'recover';
+            enemy.stateTimerMs = 380;
+            enemy.vx = 0;
+            enemy.vy = 0;
+            break;
+          }
+          if (ordKind === 'concussion_thumper' && distToPlayer <= 72) {
+            const norm = distToPlayer || 1;
+            ordnanceEffects.push({
+              id: `ord_${nextOrdnanceId++}`,
+              kind: 'concussion_thumper',
+              sourceEnemyId: enemy.id,
+              x: enemy.x,
+              y: enemy.y,
+              dirX: toPlayerX / norm,
+              dirY: toPlayerY / norm,
+              z: enemy.z,
+              radius: 58,
+              damage: Math.max(5, Math.round(enemy.attack * 0.85)),
+              knockbackMultiplier: 1.5,
+              phase: 'telegraph',
+              timerMs: 580,
+              durationMs: 580,
+              hitPlayer: false,
+            });
+            enemy.ordnanceCooldownMs = 2600;
+            enemy.aiState = 'recover';
+            enemy.stateTimerMs = 560;
+            enemy.vx = 0;
+            enemy.vy = 0;
+            break;
+          }
         }
 
         if (distToPlayer <= COMBAT_CONFIG.enemyAttackRangePx) {

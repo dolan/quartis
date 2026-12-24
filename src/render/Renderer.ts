@@ -3,6 +3,7 @@ import type {
   ChestEntity,
   DropEntity,
   EnemyEntity,
+  EnemyOrdnanceEffect,
   FloatingText,
   NpcEntity,
   PlayerEntity,
@@ -44,6 +45,7 @@ export interface RenderWorldState {
   npcs: NpcEntity[];
   readables: ReadableEntity[];
   projectiles: ProjectileEntity[];
+  enemyOrdnance?: EnemyOrdnanceEffect[];
   drops: DropEntity[];
   chests: ChestEntity[];
   floatingTexts: FloatingText[];
@@ -1594,13 +1596,33 @@ export class Renderer {
     state: RenderWorldState,
     z: Elevation,
   ): void {
+    // 1. Ground-level telegraphed enemy industrial ordnance (thermal lances, repulsor mines, thumpers)
+    for (const eff of state.enemyOrdnance ?? []) {
+      if (eff.z !== z) continue;
+      this.drawEnemyOrdnance(ctx, eff, state.timeSec);
+    }
+
     const drawables: DrawableEntity[] = [];
 
     for (const chest of state.chests) {
       if (chest.z !== z) continue;
       drawables.push({
         y: chest.y,
-        draw: (c) => drawChestSprite(c, chest),
+        draw: (c) => {
+          // Diegetic colony transponder pulse on unopened caches (Pass 4 secret sightline)
+          if (!chest.opened) {
+            const ping = ((state.timeSec * 0.65 + chest.x * 0.01) % 1 + 1) % 1;
+            const ringR = 7 + ping * 18;
+            c.save();
+            c.strokeStyle = `rgba(250, 204, 21, ${(1 - ping) * 0.55})`;
+            c.lineWidth = 1.25;
+            c.beginPath();
+            c.arc(Math.round(chest.x), Math.round(chest.y), ringR, 0, Math.PI * 2);
+            c.stroke();
+            c.restore();
+          }
+          drawChestSprite(c, chest);
+        },
       });
     }
 
@@ -1621,17 +1643,48 @@ export class Renderer {
 
     for (const readable of state.readables) {
       if (readable.z !== z) continue;
+      const unreadCollectible =
+        readable.storesInInventory && !state.playerState.readLoreIds.includes(readable.loreId);
       drawables.push({
         y: readable.y,
-        draw: (c) => drawReadableSprite(c, readable, state.timeSec),
+        draw: (c) => {
+          if (unreadCollectible) {
+            const ping = ((state.timeSec * 0.55 + readable.x * 0.013) % 1 + 1) % 1;
+            c.save();
+            c.strokeStyle = `rgba(56, 189, 248, ${(1 - ping) * 0.45})`;
+            c.lineWidth = 1;
+            c.beginPath();
+            c.arc(Math.round(readable.x), Math.round(readable.y), 6 + ping * 14, 0, Math.PI * 2);
+            c.stroke();
+            c.restore();
+          }
+          drawReadableSprite(c, readable, state.timeSec);
+        },
       });
     }
 
     for (const drop of state.drops) {
       if (drop.collected || drop.z !== z) continue;
+      const rareOrSalvage =
+        drop.kind === 'salvage' || drop.kind === 'astralOrb' || drop.kind === 'meteor';
       drawables.push({
         y: drop.y,
-        draw: (c) => drawDropSprite(c, drop, state.timeSec),
+        draw: (c) => {
+          if (rareOrSalvage) {
+            const ping = ((state.timeSec * 0.7 + drop.x * 0.017) % 1 + 1) % 1;
+            c.save();
+            c.strokeStyle =
+              drop.kind === 'astralOrb'
+                ? `rgba(192, 132, 252, ${(1 - ping) * 0.55})`
+                : `rgba(56, 189, 248, ${(1 - ping) * 0.48})`;
+            c.lineWidth = 1.1;
+            c.beginPath();
+            c.arc(Math.round(drop.x), Math.round(drop.y), 5 + ping * 15, 0, Math.PI * 2);
+            c.stroke();
+            c.restore();
+          }
+          drawDropSprite(c, drop, state.timeSec);
+        },
       });
     }
 
@@ -1710,6 +1763,95 @@ export class Renderer {
     for (const item of drawables) {
       item.draw(ctx);
     }
+  }
+
+  private drawEnemyOrdnance(
+    ctx: CanvasRenderingContext2D,
+    eff: EnemyOrdnanceEffect,
+    timeSec: number,
+  ): void {
+    const progress = 1 - Math.max(0, Math.min(1, eff.timerMs / Math.max(1, eff.durationMs)));
+    ctx.save();
+
+    if (eff.kind === 'thermal_lance') {
+      const baseAngle = Math.atan2(eff.dirY, eff.dirX);
+      const halfSpread = 0.52;
+      ctx.beginPath();
+      ctx.moveTo(eff.x, eff.y);
+      ctx.arc(eff.x, eff.y, eff.radius, baseAngle - halfSpread, baseAngle + halfSpread);
+      ctx.closePath();
+
+      if (eff.phase === 'telegraph') {
+        ctx.fillStyle = `rgba(251, 146, 60, ${0.14 + progress * 0.2})`;
+        ctx.fill();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.58)';
+        ctx.fill();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    } else if (eff.kind === 'repulsor_mine') {
+      // Grounded magnetic puck
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(eff.x, eff.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = eff.phase === 'active' ? '#f8fafc' : '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(eff.x, eff.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (eff.phase === 'telegraph') {
+        const ringR = eff.radius * (1 - progress * 0.65);
+        ctx.strokeStyle = `rgba(56, 189, 248, ${0.35 + progress * 0.55})`;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(eff.x, eff.y, eff.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(eff.x, eff.y, Math.max(6, ringR), 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        const waveR = Math.max(8, eff.radius * (0.45 + progress * 0.65));
+        ctx.fillStyle = `rgba(56, 189, 248, ${(1 - progress) * 0.42})`;
+        ctx.beginPath();
+        ctx.arc(eff.x, eff.y, waveR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+    } else {
+      // concussion_thumper expanding ground ring
+      if (eff.phase === 'telegraph') {
+        const pulse = 0.5 + Math.sin(timeSec * 24) * 0.3;
+        ctx.fillStyle = `rgba(239, 68, 68, ${0.12 + progress * 0.16})`;
+        ctx.beginPath();
+        ctx.arc(eff.x, eff.y, eff.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(251, 146, 60, ${pulse})`;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 4]);
+        ctx.stroke();
+      } else {
+        const ringR = Math.max(10, eff.radius * (0.4 + progress * 0.65));
+        ctx.strokeStyle = `rgba(254, 202, 202, ${1 - progress * 0.7})`;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(eff.x, eff.y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
   }
 
   private renderZoneLabels(ctx: CanvasRenderingContext2D, labels: ZoneLabel[]): void {

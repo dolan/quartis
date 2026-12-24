@@ -47,6 +47,9 @@ export function createMagmasaMap(): MapDefinition {
   // Holds Magmasa Dungeon Key & Thermal Vent Breaker (`mag_vent_sw`)
   // =========================================================================
   buildPlateau(z0, z1, 4, 12, 21, 29, true);
+  // Open magma vent shaft pit + grapple anchor pillar on West Kiln Wing (z = 1)
+  fillRect(z1, 12, 17, 13, 20, () => ({ kind: 'pit' }));
+  z1[18][15] = { kind: 'pillar' };
   placeStairs(z0, z1, 11, 30, 14, 30, 0, 1, 'up');
   placeSwitch(
     z1,
@@ -68,6 +71,9 @@ export function createMagmasaMap(): MapDefinition {
   // Houses Kiln-Warden Korv (Mini-Boss) guarding the Slag-Forge Annex hatch!
   // =========================================================================
   buildPlateau(z0, z1, 38, 12, 55, 29, true);
+  // Open kiln drop shaft pit + grapple anchor pillar on East Kiln Terrace (z = 1)
+  fillRect(z1, 42, 21, 43, 23, () => ({ kind: 'pit' }));
+  z1[22][45] = { kind: 'pillar' };
   for (let y = 13; y <= 18; y++) {
     z1[y][51] = { kind: 'wall' };
   }
@@ -174,9 +180,9 @@ export function createMagmasaMap(): MapDefinition {
       { id: 'mag_eddy_2', kind: 'eddy_hotspot', tileX: 9, tileY: 20, width: 5, height: 4, z: 1, phaseOffsetSec: 0.9 },
       { id: 'mag_eddy_3', kind: 'eddy_hotspot', tileX: 43, tileY: 18, width: 6, height: 5, z: 1, phaseOffsetSec: 1.8, deactivatedBySwitchId: 'mag_vent_sw' },
       // Hysteresis Creep cycling pylons across both overpass bridges!
-      { id: 'mag_hyst_1', kind: 'hysteresis_pylon', tileX: 24, tileY: 15, width: 4, height: 3, z: 1, phaseOffsetSec: 0 },
-      { id: 'mag_hyst_2', kind: 'hysteresis_pylon', tileX: 31, tileY: 15, width: 4, height: 3, z: 1, phaseOffsetSec: 1.4 },
-      { id: 'mag_hyst_3', kind: 'hysteresis_pylon', tileX: 27, tileY: 23, width: 5, height: 3, z: 1, phaseOffsetSec: 0.7 },
+      { id: 'mag_hyst_1', kind: 'hysteresis_pylon', tileX: 24, tileY: 15, width: 4, height: 3, z: 1, phaseOffsetSec: 0, deactivatedBySwitchId: 'mag_vent_sw' },
+      { id: 'mag_hyst_2', kind: 'hysteresis_pylon', tileX: 31, tileY: 15, width: 4, height: 3, z: 1, phaseOffsetSec: 0.9, deactivatedBySwitchId: 'mag_vent_sw' },
+      { id: 'mag_hyst_3', kind: 'hysteresis_pylon', tileX: 27, tileY: 23, width: 5, height: 3, z: 1, phaseOffsetSec: 0.45, deactivatedBySwitchId: 'mag_vent_sw' },
     ],
     enemySpawns: [
       { id: 'mag_e1', name: 'Kiln Stabilizer Drone', archetype: 'kiln_drone', tileX: 29, tileY: 35, z: 0, patrolRadiusPx: 68, hp: 34, attack: 9, xpReward: 32 },

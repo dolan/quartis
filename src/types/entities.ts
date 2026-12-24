@@ -84,6 +84,26 @@ export interface PlayerEntity {
 
 export type EnemyAIState = 'patrol' | 'chase' | 'telegraph' | 'lunge' | 'recover';
 
+export type EnemyOrdnanceKind = 'thermal_lance' | 'repulsor_mine' | 'concussion_thumper';
+
+export interface EnemyOrdnanceEffect {
+  id: string;
+  kind: EnemyOrdnanceKind;
+  sourceEnemyId: string;
+  x: number;
+  y: number;
+  dirX: number;
+  dirY: number;
+  z: Elevation;
+  radius: number;
+  damage: number;
+  knockbackMultiplier: number;
+  phase: 'telegraph' | 'active';
+  timerMs: number;
+  durationMs: number;
+  hitPlayer: boolean;
+}
+
 export interface EnemyEntity {
   id: string;
   name: string;
@@ -115,6 +135,7 @@ export interface EnemyEntity {
   hitStunMs: number;
   knockbackVx: number;
   knockbackVy: number;
+  ordnanceCooldownMs?: number;
   hop: HopState;
   animTime: number;
   isMiniBoss?: boolean;

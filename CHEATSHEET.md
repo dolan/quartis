@@ -77,13 +77,13 @@ Weapons are permanently stored in `Owned Weapons` and switched anytime from **In
   - **The Bolide Scar (`[A0]`):** `42%` drop rate from Apex mobs + `3× Meteor` chest.
   - **Sniper Nests (`[B3]`, `[E5]`, `[F3]`):** Each elevated nest holds a `2× Meteor` chest.
   - **Viaduct Bridges & Bush Pockets:** Many wetland/coast/karst viaducts (`z = 1`) and grassland bush pockets hold `1× Meteor` chests.
-  - **Fixed Chests:** Breadbasket Barn (`[E1]`, `1×`), *The Blind* (`[A2]`, `2×`), Stratoa (`2×`), Aquatis (`1×`), Magmasa (`2×`), Quartis (`2×`), Dead Drop (`2×`).
+  - **Fixed Chests:** Breadbasket Barn (`[E1]`, `1×`), *The Blind* (`[A2]`, `2×`), `[C2]` Survey Cache (`2×`), `[E6]` Karst Fissure Grapple Cache (`2×`), Stratoa (`2×`), Aquatis (`1×`), Magmasa (`2×`), Quartis (`2×`), Dead Drop (`2×`).
 - **Astral Orbs:** Ultra-rare `0.2%` mob drop. **Reliable sources:**
   - **Orb Factories (`5× Meteors + 15% Nanites → 1× Astral Orb`):** Located in **Breadbasket (`[E1]`)** and **Weir's Edge (`[C6]`)**.
   - **All 4 Kill Bounties:** `1× Orb` each (`4` total).
   - **Rancher Mylo's 5 Grazers (`[E1]`):** `1× Orb`.
   - **Colonial Survey Towers:** `1× Orb` every 2nd tower pinged (`3` total across all 6 towers).
-  - **Fixed Chests:** *Zero-Sum* (`[F0]`, `1×`), Stratoa (`1×`), Aquatis (`2×`), Quartis (`2×`), Dead Drop (`2×`).
+  - **Fixed Chests:** *Zero-Sum* (`[F0]`, `1×`), `[D5]` Sumpwell Culvert Grapple Cache (`1×`), Stratoa (`1×`), Aquatis (`2×`), Quartis (`2×`), Dead Drop (`2×`).
 - **Dungeon Keycards (`KEY`):** Scoped strictly to their home dungeon (`Zero-Softlock` — keys never carry across dungeons).
 
 ### Underworld Salvage Feedstocks (7 Total)

@@ -71,6 +71,9 @@ export function createQuartisDepthsMap(): MapDefinition {
   // Houses Resonance Damper Switch (`q_damper_sw`)!
   // =========================================================================
   buildPlateau(z0, z1, 16, 11, 26, 30, true);
+  // Open crystal fissure pit + grapple anchor pillar on West Shelf (z = 1)
+  fillRect(z1, 20, 19, 21, 21, () => ({ kind: 'pit' }));
+  z1[20][23] = { kind: 'pillar' };
   placeStairs(z0, z1, 20, 31, 22, 31, 0, 1, 'up');
   placeSwitch(
     z1,
@@ -92,6 +95,9 @@ export function createQuartisDepthsMap(): MapDefinition {
   // Sealed by locked Extraction Seal (`quartis_vault_door`) at (39, 16, z = 1)
   // =========================================================================
   buildPlateau(z0, z1, 39, 10, 56, 32, true);
+  // Open abyssal crystal shaft pit + grapple anchor pillar on East Extraction Terrace (z = 1)
+  fillRect(z1, 43, 24, 44, 26, () => ({ kind: 'pit' }));
+  z1[25][46] = { kind: 'pillar' };
   for (let y = 10; y <= 32; y++) {
     if (y !== 16) {
       z1[y][39] = { kind: 'wall' };

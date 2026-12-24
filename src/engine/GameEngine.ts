@@ -36,6 +36,7 @@ import {
   launchGrappleReel,
   startMeleeAttack,
   updateEnemies,
+  updateEnemyOrdnance,
   updatePlayerAttack,
   updateProjectiles,
   updateSpinCharge,
@@ -100,6 +101,7 @@ import type {
   DropEntity,
   DungeonTitleBannerState,
   EnemyEntity,
+  EnemyOrdnanceEffect,
   FloatingText,
   ModalDialogState,
   NpcEntity,
@@ -162,6 +164,7 @@ export class GameEngine {
   private npcs: NpcEntity[] = [];
   private readables: ReadableEntity[] = [];
   private projectiles: ProjectileEntity[] = [];
+  private enemyOrdnance: EnemyOrdnanceEffect[] = [];
   private drops: DropEntity[] = [];
   private chests: ChestEntity[] = [];
   private floatingTexts: FloatingText[] = [];
@@ -618,6 +621,7 @@ export class GameEngine {
           hitStunMs: 0,
           knockbackVx: 0,
           knockbackVy: 0,
+          ordnanceCooldownMs: 1100 + Math.round(Math.random() * 900),
           hop: createIdleHop(),
           animTime: Math.random() * 4,
           isMiniBoss: es.isMiniBoss,
@@ -728,6 +732,7 @@ export class GameEngine {
     });
 
     this.projectiles = [];
+    this.enemyOrdnance = [];
     this.floatingTexts = [];
     this.activeModal = null;
     this.activeMarquee = null;
@@ -1318,7 +1323,9 @@ export class GameEngine {
       dt,
       dtMs,
       callbacks,
+      this.enemyOrdnance,
     );
+    updateEnemyOrdnance(this.enemyOrdnance, this.player, this.playerState, dtMs, callbacks);
 
     this.updateNpcs(dt, dtMs);
     this.updateDropsChestsAndNpcs(inputState, dtMs);
@@ -2934,6 +2941,7 @@ export class GameEngine {
       npcs: this.npcs,
       readables: this.readables,
       projectiles: this.projectiles,
+      enemyOrdnance: this.enemyOrdnance,
       drops: this.drops,
       chests: this.chests,
       floatingTexts: this.floatingTexts,

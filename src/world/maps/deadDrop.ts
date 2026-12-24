@@ -65,6 +65,9 @@ export function createDeadDropMap(): MapDefinition {
   // WEST & EAST CONCENTRIC RELAY BUSBAR RINGS (z = 1, strictly NORTH of y = 31!)
   // =========================================================================
   buildPlateau(z0, z1, 4, 12, 18, 29, true);
+  // Open relay trench shaft pit + grapple anchor pillar on West Relay Ring (z = 1)
+  fillRect(z1, 11, 19, 12, 21, () => ({ kind: 'pit' }));
+  z1[20][14] = { kind: 'pillar' };
   placeStairs(z0, z1, 10, 30, 12, 30, 0, 1, 'up');
   // Sub-Array hatch on West Relay Ring leading to the Scuttle-Charge Defusal Wing
   placePortalTiles(z1, 6, 13, 2, 1, 0);
@@ -78,6 +81,9 @@ export function createDeadDropMap(): MapDefinition {
   );
 
   buildPlateau(z0, z1, 37, 12, 51, 29, true);
+  // Open relay trench shaft pit + grapple anchor pillar on East Relay Ring (z = 1)
+  fillRect(z1, 42, 19, 43, 21, () => ({ kind: 'pit' }));
+  z1[20][45] = { kind: 'pillar' };
   placeStairs(z0, z1, 43, 30, 45, 30, 0, 1, 'up');
 
   // Twin Busbar Overpass Bridges spanning the service trench (z = 1)

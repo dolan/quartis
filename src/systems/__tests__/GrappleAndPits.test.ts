@@ -1,9 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { DropEntity, EnemyEntity, PlayerEntity, ProjectileEntity } from '../../types/entities.ts';
+import type {
+  DropEntity,
+  EnemyEntity,
+  EnemyOrdnanceEffect,
+  PlayerEntity,
+  ProjectileEntity,
+} from '../../types/entities.ts';
 import type { MapDefinition } from '../../types/world.ts';
 import { createLayer } from '../../world/mapBuilders.ts';
 import { TileMap } from '../../world/TileMap.ts';
-import { launchGrappleReel, updateEnemies, updateProjectiles, type CombatCallbacks } from '../Combat.ts';
+import {
+  launchGrappleReel,
+  updateEnemies,
+  updateEnemyOrdnance,
+  updateProjectiles,
+  type CombatCallbacks,
+} from '../Combat.ts';
 import { createIdleHop } from '../Physics.ts';
 import { createInitialDungeonState, createInitialPlayerState } from '../Progression.ts';
 
@@ -209,5 +221,46 @@ describe('Magnetic Grapple-Reel & Z-Level Pit Falls', () => {
     expect(onEnemyPitFall).toHaveBeenCalledTimes(1);
     expect(groundEnemy.hp).toBe(0);
     expect(flyingEnemy.hp).toBe(30);
+  });
+
+  it('triggers telegraphed enemy industrial ordnance (repulsor mine & thermal lance) with knockback', () => {
+    const player = makePlayer(160, 160);
+    const pState = createInitialPlayerState('male');
+    const onPlayerDamaged = vi.fn();
+    const callbacks: CombatCallbacks = {
+      onEnemyDamaged: vi.fn(),
+      onEnemyKilled: vi.fn(),
+      onPlayerDamaged,
+      onDropCollected: vi.fn(),
+    };
+
+    const effects: EnemyOrdnanceEffect[] = [
+      {
+        id: 'ord_mine_1',
+        kind: 'repulsor_mine',
+        sourceEnemyId: 'e1',
+        x: 148,
+        y: 160,
+        dirX: 1,
+        dirY: 0,
+        z: 0,
+        radius: 38,
+        damage: 8,
+        knockbackMultiplier: 1.65,
+        phase: 'telegraph',
+        timerMs: 50,
+        durationMs: 50,
+        hitPlayer: false,
+      },
+    ];
+
+    // Before telegraph finishes: no damage
+    updateEnemyOrdnance(effects, player, pState, 30, callbacks);
+    expect(onPlayerDamaged).not.toHaveBeenCalled();
+
+    // Telegraph finishes -> active pulse deals damage and pushes player strongly east
+    updateEnemyOrdnance(effects, player, pState, 30, callbacks);
+    expect(onPlayerDamaged).toHaveBeenCalledTimes(1);
+    expect(player.knockbackVx).toBeGreaterThan(250);
   });
 });
