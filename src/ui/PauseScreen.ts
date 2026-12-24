@@ -130,10 +130,82 @@ export class PauseScreen {
     this.rootEl.hidden = false;
     this.syncTabs();
     this.refreshContent();
+    this.focusActiveTabButton();
   }
 
   isOpen(): boolean {
     return this.open && !this.suspended;
+  }
+
+  isReadingArchive(): boolean {
+    return (
+      this.open &&
+      !this.suspended &&
+      this.activeTab === 'archive' &&
+      this.selectedArchiveLoreId !== null
+    );
+  }
+
+  focusActiveTabButton(): void {
+    const btn =
+      this.activeTab === 'archive'
+        ? this.tabArchiveBtn
+        : this.activeTab === 'map'
+          ? this.tabMapBtn
+          : this.tabInvBtn;
+    btn.focus();
+  }
+
+  stepArchivePage(delta: -1 | 1): boolean {
+    if (!this.selectedArchiveLoreId) return false;
+    const readIds = this.engine.getPauseSnapshot().playerState.readLoreIds;
+    const docIdx = readIds.indexOf(this.selectedArchiveLoreId);
+    if (docIdx === -1) return false;
+    const doc = getLocalizedLore(this.selectedArchiveLoreId);
+    const total = Math.max(1, doc.pages.length);
+
+    if (delta > 0) {
+      if (this.selectedArchivePage < total - 1) {
+        this.selectedArchivePage += 1;
+        this.renderArchiveView();
+        return true;
+      }
+      if (docIdx < readIds.length - 1) {
+        this.selectedArchiveLoreId = readIds[docIdx + 1];
+        this.selectedArchivePage = 0;
+        this.renderArchiveView();
+        return true;
+      }
+      return false;
+    }
+
+    if (this.selectedArchivePage > 0) {
+      this.selectedArchivePage -= 1;
+      this.renderArchiveView();
+      return true;
+    }
+    if (docIdx > 0) {
+      const prevId = readIds[docIdx - 1];
+      const prevDoc = getLocalizedLore(prevId);
+      this.selectedArchiveLoreId = prevId;
+      this.selectedArchivePage = Math.max(0, prevDoc.pages.length - 1);
+      this.renderArchiveView();
+      return true;
+    }
+    return false;
+  }
+
+  exitArchiveReader(): boolean {
+    if (!this.selectedArchiveLoreId) return false;
+    const prevId = this.selectedArchiveLoreId;
+    this.selectedArchiveLoreId = null;
+    this.selectedArchivePage = 0;
+    this.renderArchiveView();
+    const itemBtn = this.panelArchive.querySelector<HTMLButtonElement>(
+      `.archive-item[data-lore-id="${prevId}"]`,
+    );
+    itemBtn?.focus();
+    return true;
   }
 
   toggle(tab: PauseTab): void {
@@ -153,6 +225,7 @@ export class PauseScreen {
     this.rootEl.hidden = false;
     this.syncTabs();
     this.refreshContent();
+    this.focusActiveTabButton();
   }
 
   close(): void {
@@ -458,46 +531,51 @@ export class PauseScreen {
 
     // Multi-page document reader view when an archived item is selected
     if (this.selectedArchiveLoreId && readIds.includes(this.selectedArchiveLoreId)) {
+      const docIdx = readIds.indexOf(this.selectedArchiveLoreId);
       const doc = getLocalizedLore(this.selectedArchiveLoreId);
       const total = Math.max(1, doc.pages.length);
       this.selectedArchivePage = Math.max(0, Math.min(total - 1, this.selectedArchivePage));
       const body = doc.pages[this.selectedArchivePage] ?? '';
+      const hasPrev = this.selectedArchivePage > 0 || docIdx > 0;
+      const hasNext = this.selectedArchivePage < total - 1 || docIdx < readIds.length - 1;
+      const prevLabel =
+        this.selectedArchivePage > 0 ? t('inv.archive.prev') : '← Prev Lore';
+      const nextLabel =
+        this.selectedArchivePage < total - 1 ? t('inv.archive.next') : 'Next Lore →';
 
       this.panelArchive.innerHTML = `
         <div class="archive-reader">
           <div class="archive-reader-head">
             <div>
               <h3>${doc.title}</h3>
-              <div class="archive-subtitle">${doc.subtitle}</div>
+              <div class="archive-subtitle">${doc.subtitle} (${docIdx + 1}/${readIds.length})</div>
             </div>
             <span class="inv-badge gold">${t('modal.pageIndicator', { page: this.selectedArchivePage + 1, total })}</span>
           </div>
           <div class="archive-page-body">${body.replaceAll('\n', '<br />')}</div>
           <div class="archive-reader-controls">
-            <button id="arc-prev" type="button" ${this.selectedArchivePage <= 0 ? 'disabled' : ''}>${t('inv.archive.prev')}</button>
+            <button id="arc-prev" type="button" ${hasPrev ? '' : 'disabled'}>${prevLabel}</button>
             <button id="arc-back" type="button">${t('inv.archive.close')}</button>
-            <button id="arc-next" type="button" ${this.selectedArchivePage >= total - 1 ? 'disabled' : ''}>${t('inv.archive.next')}</button>
+            <button id="arc-next" type="button" ${hasNext ? '' : 'disabled'}>${nextLabel}</button>
           </div>
         </div>
       `;
 
       this.panelArchive.querySelector('#arc-prev')?.addEventListener('click', () => {
-        if (this.selectedArchivePage > 0) {
-          this.selectedArchivePage -= 1;
-          this.renderArchiveView();
-        }
+        this.stepArchivePage(-1);
       });
       this.panelArchive.querySelector('#arc-next')?.addEventListener('click', () => {
-        if (this.selectedArchivePage < total - 1) {
-          this.selectedArchivePage += 1;
-          this.renderArchiveView();
-        }
+        this.stepArchivePage(1);
       });
       this.panelArchive.querySelector('#arc-back')?.addEventListener('click', () => {
-        this.selectedArchiveLoreId = null;
-        this.selectedArchivePage = 0;
-        this.renderArchiveView();
+        this.exitArchiveReader();
       });
+      const focusTarget =
+        (hasNext
+          ? this.panelArchive.querySelector<HTMLButtonElement>('#arc-next')
+          : this.panelArchive.querySelector<HTMLButtonElement>('#arc-back')) ??
+        this.panelArchive.querySelector<HTMLButtonElement>('#arc-back');
+      focusTarget?.focus();
       return;
     }
 

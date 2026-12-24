@@ -82,28 +82,112 @@ function getActivePausePanel(): HTMLElement | null {
   return document.getElementById('pause-screen');
 }
 
-function getPauseNavigableControls(): HTMLElement[] {
-  const headerActions = getFocusableControls(
-    document.querySelector<HTMLElement>('#pause-screen .pause-header-actions'),
-  );
-  const panelItems = getFocusableControls(getActivePausePanel());
-  return [...headerActions, ...panelItems];
+function getPauseHeaderControls(): HTMLElement[] {
+  return getFocusableControls(document.querySelector<HTMLElement>('#pause-screen .pause-header'));
 }
 
-function movePauseMenuFocus(delta: number): void {
-  const items = getPauseNavigableControls();
-  if (items.length === 0) return;
+function handlePauseDirectionalInput(dir: 'up' | 'down' | 'left' | 'right'): void {
+  const headerEl = document.querySelector<HTMLElement>('#pause-screen .pause-header');
+  const activePanel = getActivePausePanel();
   const active = document.activeElement as HTMLElement | null;
-  const curIdx = active ? items.indexOf(active) : -1;
-  const nextIdx =
-    curIdx === -1
-      ? delta > 0
-        ? 0
-        : items.length - 1
-      : (curIdx + delta + items.length) % items.length;
-  const target = items[nextIdx];
+  const inHeader = Boolean(active && headerEl?.contains(active));
+
+  // 1. Inside the Lore Archive Reader: Left/Right turns pages & continues smoothly to next/prev lore!
+  //    Up/Down never switches tabs—Up climbs to Back (then to the Archive tab in header).
+  if (pauseScreen.isReadingArchive()) {
+    if (inHeader) {
+      if (dir === 'left' || dir === 'right') {
+        moveHeaderHorizontal(dir === 'right' ? 1 : -1);
+      } else if (dir === 'down') {
+        const backBtn = activePanel?.querySelector<HTMLButtonElement>('#arc-back');
+        backBtn?.focus();
+      }
+      return;
+    }
+
+    if (dir === 'right') {
+      pauseScreen.stepArchivePage(1);
+      return;
+    }
+    if (dir === 'left') {
+      pauseScreen.stepArchivePage(-1);
+      return;
+    }
+    if (dir === 'up') {
+      const backBtn = activePanel?.querySelector<HTMLButtonElement>('#arc-back');
+      if (active === backBtn) {
+        pauseScreen.focusActiveTabButton();
+      } else {
+        backBtn?.focus();
+      }
+      return;
+    }
+    if (dir === 'down') {
+      const nextBtn = activePanel?.querySelector<HTMLButtonElement>('#arc-next:not([disabled])');
+      const backBtn = activePanel?.querySelector<HTMLButtonElement>('#arc-back');
+      (nextBtn ?? backBtn)?.focus();
+      return;
+    }
+    return;
+  }
+
+  // 2. Focus is in the top header bar (Tabs + SAVE / AUDIO / RESUME):
+  //    Left/Right moves across all header buttons; Down enters the active panel content!
+  if (inHeader) {
+    if (dir === 'left' || dir === 'right') {
+      moveHeaderHorizontal(dir === 'right' ? 1 : -1);
+      return;
+    }
+    if (dir === 'down') {
+      const panelItems = getFocusableControls(activePanel);
+      if (panelItems.length > 0) {
+        panelItems[0].focus();
+        panelItems[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+      return;
+    }
+    return;
+  }
+
+  // 3. Focus is inside the active panel body (e.g. Lore List, Inventory items, Map toggle):
+  //    Up/Down moves within the panel; Up from the first item climbs back to the top header!
+  const panelItems = getFocusableControls(activePanel);
+  if (dir === 'down') {
+    if (panelItems.length === 0) return;
+    const curIdx = active ? panelItems.indexOf(active) : -1;
+    const nextIdx = curIdx === -1 ? 0 : Math.min(panelItems.length - 1, curIdx + 1);
+    panelItems[nextIdx].focus();
+    panelItems[nextIdx].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  } else if (dir === 'up') {
+    if (panelItems.length === 0) {
+      pauseScreen.focusActiveTabButton();
+      return;
+    }
+    const curIdx = active ? panelItems.indexOf(active) : -1;
+    if (curIdx <= 0) {
+      pauseScreen.focusActiveTabButton();
+    } else {
+      panelItems[curIdx - 1].focus();
+      panelItems[curIdx - 1].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }
+}
+
+function moveHeaderHorizontal(delta: -1 | 1): void {
+  const headerItems = getPauseHeaderControls();
+  if (headerItems.length === 0) return;
+  const active = document.activeElement as HTMLElement | null;
+  const curIdx = active ? headerItems.indexOf(active) : 0;
+  const nextIdx = (Math.max(0, curIdx) + delta + headerItems.length) % headerItems.length;
+  const target = headerItems[nextIdx];
+  if (target.id === 'pause-tab-inv') {
+    pauseScreen.setTab('inventory');
+  } else if (target.id === 'pause-tab-archive') {
+    pauseScreen.setTab('archive');
+  } else if (target.id === 'pause-tab-map') {
+    pauseScreen.setTab('map');
+  }
   target.focus();
-  target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 function cyclePauseTab(delta: -1 | 1): void {
@@ -114,10 +198,7 @@ function cyclePauseTab(delta: -1 | 1): void {
     curTabEl?.id === 'pause-tab-archive' ? 1 : curTabEl?.id === 'pause-tab-map' ? 2 : 0;
   const nextIdx = (curIdx + delta + order.length) % order.length;
   pauseScreen.setTab(order[nextIdx]);
-  const firstInPanel = getFocusableControls(getActivePausePanel())[0];
-  if (firstInPanel) {
-    firstInPanel.focus();
-  }
+  pauseScreen.focusActiveTabButton();
 }
 
 function activateFocusedButton(container: HTMLElement | null, fallbackSelector?: string): void {
@@ -199,17 +280,25 @@ engine.onGamepadUiInput((input) => {
 
   if (pauseScreen.isOpen()) {
     const root = document.getElementById('pause-screen');
-    if (input.lbPressed || input.navLeft) {
+    if (input.lbPressed) {
       cyclePauseTab(-1);
-    } else if (input.rbPressed || input.navRight) {
+    } else if (input.rbPressed) {
       cyclePauseTab(1);
+    } else if (input.navLeft) {
+      handlePauseDirectionalInput('left');
+    } else if (input.navRight) {
+      handlePauseDirectionalInput('right');
     } else if (input.navDown) {
-      movePauseMenuFocus(1);
+      handlePauseDirectionalInput('down');
     } else if (input.navUp) {
-      movePauseMenuFocus(-1);
+      handlePauseDirectionalInput('up');
     } else if (input.attackPressed) {
       activateFocusedButton(root);
-    } else if (input.itemPressed || input.startPressed || input.backPressed) {
+    } else if (input.itemPressed) {
+      if (!pauseScreen.exitArchiveReader()) {
+        pauseScreen.close();
+      }
+    } else if (input.startPressed || input.backPressed) {
       pauseScreen.close();
     }
     return;
@@ -501,20 +590,25 @@ window.addEventListener('keydown', (e) => {
   if (pauseScreen.isOpen()) {
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
       e.preventDefault();
-      cyclePauseTab(-1);
+      handlePauseDirectionalInput('left');
       return;
     } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
       e.preventDefault();
-      cyclePauseTab(1);
+      handlePauseDirectionalInput('right');
       return;
     } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
       e.preventDefault();
-      movePauseMenuFocus(1);
+      handlePauseDirectionalInput('down');
       return;
     } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
       e.preventDefault();
-      movePauseMenuFocus(-1);
+      handlePauseDirectionalInput('up');
       return;
+    } else if (e.code === 'Backspace') {
+      if (pauseScreen.exitArchiveReader()) {
+        e.preventDefault();
+        return;
+      }
     } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') {
       e.preventDefault();
       activateFocusedButton(document.getElementById('pause-screen'));
