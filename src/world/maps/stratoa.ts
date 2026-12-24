@@ -71,6 +71,9 @@ export function createStratoaMap(): MapDefinition {
   for (const lx of [6, 7, 17, 18]) {
     z1[31][lx] = { kind: 'ledge', ledge: { dropDir: 'down', dropDistanceTiles: 2 } };
   }
+  // Open ventilation shaft pit + grapple anchor pillar on West Wing (z = 1)
+  fillRect(z1, 15, 20, 16, 22, () => ({ kind: 'pit' }));
+  z1[21][18] = { kind: 'pillar' };
   // Busbar Grounding Breaker Switch on west wing (z = 1)
   placeSwitch(
     z1,
@@ -92,6 +95,9 @@ export function createStratoaMap(): MapDefinition {
   // Holds Stratoa Dungeon Key guarded by Flux Slip pull zone + Ordnance Annex portal
   // =========================================================================
   buildPlateau(z0, z1, 38, 13, 55, 28, true);
+  // Open tailings shaft pit + grapple anchor pillar on East Wing (z = 1)
+  fillRect(z1, 42, 19, 43, 21, () => ({ kind: 'pit' }));
+  z1[20][45] = { kind: 'pillar' };
   placePortalTiles(z1, 54, 15, 1, 2, 0);
   for (const lx of [43, 44, 45, 50, 51]) {
     z1[28][lx] = { kind: 'ledge', ledge: { dropDir: 'down', dropDistanceTiles: 2 } };

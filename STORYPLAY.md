@@ -50,13 +50,13 @@
 ## 6. World Regions & Underworld Architecture
 
 ### Overworld Hubs (Terresla — "Grind-City")
-- **Charterdown:** Main settlement, stasis-hull drydock, legal records, longevity clinic, and primary nanite vats.
-- **Breadbasket:** Bio-compatible agricultural belt; wildlife grinding and ship-stores production.
-- **Tollgate:** Freight interchange and black-market bazaar; rumors and convoy contracts.
-- **The Flank:** Terraced mining colony carved into the side of Terresla's massive inactive shield volcano.
-- **Sumpwell:** Water catchment and industrial coolant depot feeding Aquatis.
-- **Dead Drop:** Silent primary relay dish array built for the Lattice ping (endgame site).
-- **Outliers:** Unchartered hermit cottages (*The Blind*, *Zero-Sum*) offering secret upgrades and lore.
+- **Charterdown (`[D2]`):** Main settlement, stasis-hull drydock, legal records, longevity clinic, and primary nanite vats.
+- **Breadbasket (`[E1]`):** Bio-compatible agricultural belt; wildlife grinding, Orb Factory, and ship-stores production.
+- **Tollgate (`[E3]`):** Rough bandit-contested freight interchange and black-market bazaar; rumors and convoy contracts.
+- **The Flank (`[A1]`–`[A3]`):** Terraced mining ridge on Terresla's massive inactive shield volcano (home to *The Blind* summit shack at `[A2]`).
+- **Sumpwell (`[C4]`–`[D5]`):** Water catchment, curving river ferry crossings (`[D4]`, `[E4]`), and industrial coolant depot feeding Weir's Edge & Aquatis.
+- **Dead Drop (`[A7]`):** Silent primary relay dish array built for the Lattice ping (endgame site).
+- **Outliers:** Unchartered hermit cottages (*The Blind* `[A2]`, *Zero-Sum* `[F0]`) offering secret upgrades and lore.
 
 ### Staging Villages & Underworld Entrances
 Each village stocks three standard utility stations:
@@ -81,10 +81,12 @@ Each village stocks three standard utility stations:
 | **Locksmouth** | Spallation-Rated Visor *(Unlock)* | 1x Astral Orb + Tinted Silica | Prevents blindness in sealed tunnel quench cascades |
 | **Weir's Edge** | Passivation Cladding Kit *(Unlock)* | 2x Astral Orb + Basin Ceramic | Stops dielectric arcing on wet high-gradient busbars |
 | **Weir's Edge** | Amphibious Thruster Cell | 1x Meteor + Sunken Relay Core | Extends underwater traversal around the hostage rig |
-| **Cinderstep** | Hysteresis-Reset Frame *(Unlock)* | 2x Meteor + 2x Astral Orb | Slows hysteresis creep for Magmasa pylon sprints |
-| **Cinderstep** | Annealed Heat-Sink Liner | 1x Meteor + Magmasa Vent Core | Raises thermal ceiling against eddy-hotspot spikes |
-| **Karstwatch** | Aperture-Grade Housing *(Endgame)* | 3x Meteor + 3x Astral Orb + High-Purity Quartis | Final containment liner required at Dead Drop |
-| **Karstwatch** | Overclocked Nanite Pack | 1x Astral Orb + Refined Feedstock | High-density fuel burst for final relay defense |
+| **Cinderstep** | Hysteresis-Reset Frame *(Permanent Key Tool)* | 2x Meteor + 2x Astral Orb + 1x Magmasa Vent Core | Slows hysteresis creep for Magmasa pylon sprints; unlocks Quartis Depths deep bulkhead |
+| **Cinderstep** | Annealed Heat-Sink Liner *(Permanent Key Tool)* | 1x Meteor + 1x Magmasa Vent Core | Dual-purpose thermal liner raising eddy-hotspot ceiling and unlocking Quartis Annex bulkhead |
+| **Cinderstep** | Railgun Capacitor Cell *(Consumable)* | 1x Meteor + 1x Magmasa Vent Core | Recharges Magnetic Railgun high-voltage capacitor cell to 100% (4 shots) |
+| **Karstwatch** | Aperture-Grade Housing *(Endgame Key Tool)* | 3x Meteor + 3x Astral Orb + 1x High-Purity Quartis | Final containment liner required at Dead Drop |
+| **Karstwatch** | Overclocked Nanite Pack *(Consumable)* | 1x Astral Orb + 1x Refined Feedstock | High-density fuel burst for final relay defense |
+| **Karstwatch** | Karst Capacitor Cell *(Consumable)* | 1x Meteor + 1x Refined Feedstock | Recharges Magnetic Railgun high-voltage capacitor cell to 100% (4 shots) |
 
 ---
 

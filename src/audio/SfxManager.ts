@@ -14,7 +14,7 @@ export type SfxId =
   | 'spin_charge_ready'
   | 'particle_beam_fire'
   | 'low_nanites'
-  | 'boomerang_throw'
+  | 'grapple_fire'
   | 'enemy_kill'
   | 'ledge_hop'
   | 'step_overworld'
@@ -53,7 +53,7 @@ export const SFX_FILES: Record<SfxId, string> = {
   spin_charge_ready: 'assets/sfx/spin-charge-ready.mp3',
   particle_beam_fire: 'assets/sfx/particle-beam-fire.mp3',
   low_nanites: 'assets/sfx/low-nanites.mp3',
-  boomerang_throw: 'assets/sfx/boomerang-throw.mp3',
+  grapple_fire: 'assets/sfx/boomerang-throw.mp3',
   enemy_kill: 'assets/sfx/enemy-kill.mp3',
   ledge_hop: 'assets/sfx/ledge-hop.mp3',
   step_overworld: 'assets/sfx/step-overworld.mp3',
@@ -100,7 +100,7 @@ const SFX_MIX: Record<SfxId, { gain: number; jitter?: number; minIntervalMs?: nu
   spin_charge_ready: { gain: 0.65, minIntervalMs: 250 },
   particle_beam_fire: { gain: 0.76, jitter: 0.04, minIntervalMs: 80 },
   low_nanites: { gain: 0.72, minIntervalMs: 320 },
-  boomerang_throw: { gain: 0.68, jitter: 0.05, minIntervalMs: 120 },
+  grapple_fire: { gain: 0.68, jitter: 0.05, minIntervalMs: 120 },
   enemy_kill: { gain: 0.82, jitter: 0.06, minIntervalMs: 70 },
   ledge_hop: { gain: 0.7, minIntervalMs: 180 },
   portal_transition: { gain: 0.65, minIntervalMs: 350 },

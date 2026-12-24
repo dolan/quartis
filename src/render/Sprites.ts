@@ -727,6 +727,7 @@ export function drawEnemySprite(ctx: CanvasRenderingContext2D, enemy: EnemyEntit
 export function drawProjectileSprite(
   ctx: CanvasRenderingContext2D,
   proj: ProjectileEntity,
+  ownerPos?: { x: number; y: number },
 ): void {
   const px = Math.round(proj.x);
   const py = Math.round(proj.y);
@@ -769,17 +770,42 @@ export function drawProjectileSprite(
     return;
   }
 
-  drawShadow(ctx, px, py + 6, 5, 2.5, 0.3);
+  // Magnetic Grapple-Reel: taut metallic cable tether + industrial magnetic claw head
+  if (ownerPos) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(Math.round(ownerPos.x), Math.round(ownerPos.y - 3));
+    ctx.lineTo(px, py - 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = proj.returning ? '#fbbf24' : '#7dd3fc';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(Math.round(ownerPos.x), Math.round(ownerPos.y - 3));
+    ctx.lineTo(px, py - 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawShadow(ctx, px, py + 6, 4.5, 2, 0.28);
 
   ctx.save();
   ctx.translate(px, py - 2);
   ctx.rotate(proj.spinAngle);
 
+  // Steel grapple prongs
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(-4, -5, 8, 2);
+  ctx.fillRect(-4, 3, 8, 2);
+  ctx.fillRect(2, -6, 3, 4);
+  ctx.fillRect(2, 2, 3, 4);
+  // Magnetic emitter core
   ctx.fillStyle = '#38bdf8';
-  ctx.fillRect(-7, -2, 14, 4);
-  ctx.fillRect(-2, -7, 4, 14);
-  ctx.fillStyle = '#fef08a';
-  ctx.fillRect(-2, -2, 4, 4);
+  ctx.fillRect(-3, -2, 6, 4);
+  ctx.fillStyle = '#fde047';
+  ctx.fillRect(1, -1, 3, 2);
 
   ctx.restore();
 }

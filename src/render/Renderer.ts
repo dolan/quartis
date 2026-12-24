@@ -799,6 +799,45 @@ export class Renderer {
         break;
       }
 
+      case 'pit': {
+        // Deep unrailed vertical shaft / drop chasm with clear 3/4 depth wall + caution lip
+        ctx.fillStyle = '#050811';
+        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+        const northNotPit = ty > 0 && map.getTile(tx, ty - 1, z).kind !== 'pit';
+        const southNotPit = ty < map.data.height - 1 && map.getTile(tx, ty + 1, z).kind !== 'pit';
+        const westNotPit = tx > 0 && map.getTile(tx - 1, ty, z).kind !== 'pit';
+        const eastNotPit = tx < map.data.width - 1 && map.getTile(tx + 1, ty, z).kind !== 'pit';
+
+        if (northNotPit) {
+          // Vertical basalt/industrial shaft wall face showing real drop depth
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(px, py, TILE_SIZE, 9);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(px, py + 9, TILE_SIZE, 5);
+          // Caution hazard lip along unrailed drop edge
+          for (let s = 0; s < TILE_SIZE; s += 8) {
+            ctx.fillStyle = (s / 8) % 2 === 0 ? '#f59e0b' : '#1e293b';
+            ctx.fillRect(px + s, py, 4, 2);
+          }
+        }
+        if (southNotPit) {
+          for (let s = 0; s < TILE_SIZE; s += 8) {
+            ctx.fillStyle = (s / 8) % 2 === 0 ? '#f59e0b' : '#1e293b';
+            ctx.fillRect(px + s, py + TILE_SIZE - 2, 4, 2);
+          }
+        }
+        if (westNotPit) {
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.72)';
+          ctx.fillRect(px, py, 2, TILE_SIZE);
+        }
+        if (eastNotPit) {
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.72)';
+          ctx.fillRect(px + TILE_SIZE - 2, py, 2, TILE_SIZE);
+        }
+        break;
+      }
+
       case 'flora': {
         // INV-ENV-01: Olive, russet, and bronze Terresla flora on warm amber ground
         drawBaseGround();
@@ -1610,7 +1649,47 @@ export class Renderer {
     if (playerRenderZ === z) {
       drawables.push({
         y: state.player.y,
-        draw: (c) => drawPlayerSprite(c, state.player, state.playerState.avatar),
+        draw: (c) => {
+          // Draw active Magnetic Grapple-Reel cable when reeling across a gap
+          const reel = state.player.grappleReel;
+          if (reel?.active) {
+            c.save();
+            c.strokeStyle = 'rgba(15, 23, 42, 0.9)';
+            c.lineWidth = 3.5;
+            c.beginPath();
+            c.moveTo(Math.round(state.player.x), Math.round(state.player.y - 3));
+            c.lineTo(Math.round(reel.anchorX), Math.round(reel.anchorY - 2));
+            c.stroke();
+
+            c.strokeStyle = '#38bdf8';
+            c.lineWidth = 1.6;
+            c.beginPath();
+            c.moveTo(Math.round(state.player.x), Math.round(state.player.y - 3));
+            c.lineTo(Math.round(reel.anchorX), Math.round(reel.anchorY - 2));
+            c.stroke();
+
+            c.fillStyle = '#fde047';
+            c.beginPath();
+            c.arc(Math.round(reel.anchorX), Math.round(reel.anchorY - 2), 3, 0, Math.PI * 2);
+            c.fill();
+            c.restore();
+          }
+
+          const fall = state.player.pitFall;
+          if (fall?.active) {
+            const t = Math.min(1, fall.elapsed / Math.max(0.01, fall.duration));
+            const scale = Math.max(0.25, 1 - t * 0.72);
+            c.save();
+            c.globalAlpha = Math.max(0.15, 1 - t * 0.85);
+            c.translate(Math.round(state.player.x), Math.round(state.player.y + t * 18));
+            c.scale(scale, scale);
+            c.translate(-Math.round(state.player.x), -Math.round(state.player.y));
+            drawPlayerSprite(c, state.player, state.playerState.avatar);
+            c.restore();
+          } else {
+            drawPlayerSprite(c, state.player, state.playerState.avatar);
+          }
+        },
       });
     }
 
@@ -1618,7 +1697,12 @@ export class Renderer {
       if (!proj.alive || proj.z !== z) continue;
       drawables.push({
         y: proj.y,
-        draw: (c) => drawProjectileSprite(c, proj),
+        draw: (c) =>
+          drawProjectileSprite(
+            c,
+            proj,
+            proj.kind === 'grapple_hook' ? { x: state.player.x, y: state.player.y } : undefined,
+          ),
       });
     }
 

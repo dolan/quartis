@@ -55,7 +55,7 @@ function makePlayerEntity(): PlayerEntity {
     hitStunMs: 0,
     knockbackVx: 0,
     knockbackVy: 0,
-    boomerangCooldownMs: 0,
+    grappleCooldownMs: 0,
     beamCooldownMs: 0,
     railgunCooldownMs: 0,
     spinChargeMs: 0,
@@ -366,9 +366,9 @@ describe('Logarithmic Level Curve, Railgun, Mini-Boss Vulnerabilities, 5-Switch 
       onDropCollected: () => {},
     };
 
-    // Starter blade & boomerang bounce off
+    // Starter blade & grapple-reel bounce off
     applyDamageToEnemy(vane, 20, 100, 100, callbacks, 1, STARTER_UTILITY_BLADE.id);
-    applyDamageToEnemy(vane, 20, 100, 100, callbacks, 1, 'boomerang');
+    applyDamageToEnemy(vane, 20, 100, 100, callbacks, 1, 'grapple_reel');
     expect(vane.hp).toBe(95);
     expect(deflected).toHaveLength(2);
 

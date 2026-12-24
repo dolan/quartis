@@ -79,6 +79,7 @@ export function moveEntityWithCollision(
   map: TileMap,
   dungeonState: DungeonLocalState,
   playerKeyTools: readonly string[] = [],
+  allowPits = true,
 ): { blockedX: boolean; blockedY: boolean } {
   let blockedX = false;
   let blockedY = false;
@@ -86,13 +87,13 @@ export function moveEntityWithCollision(
   // Resolve X axis
   if (dx !== 0) {
     const nextX = entity.x + dx;
-    if (map.canOccupy(nextX, entity.y, entity.radius, entity.z, dungeonState, playerKeyTools)) {
+    if (map.canOccupy(nextX, entity.y, entity.radius, entity.z, dungeonState, playerKeyTools, allowPits)) {
       entity.x = nextX;
     } else {
       blockedX = true;
       // Gentle corner-nudge when moving horizontally (e.g. aligning with a doorway)
       if (dy === 0) {
-        const nudge = findCornerNudgeY(entity, nextX, map, dungeonState, playerKeyTools);
+        const nudge = findCornerNudgeY(entity, nextX, map, dungeonState, playerKeyTools, allowPits);
         if (nudge !== 0) {
           entity.y += nudge * Math.min(Math.abs(dx), 2.5);
         }
@@ -106,13 +107,13 @@ export function moveEntityWithCollision(
   // Resolve Y axis
   if (dy !== 0) {
     const nextY = entity.y + dy;
-    if (map.canOccupy(entity.x, nextY, entity.radius, entity.z, dungeonState, playerKeyTools)) {
+    if (map.canOccupy(entity.x, nextY, entity.radius, entity.z, dungeonState, playerKeyTools, allowPits)) {
       entity.y = nextY;
     } else {
       blockedY = true;
       // Gentle corner-nudge when moving vertically (e.g. aligning with stair entrance)
       if (dx === 0) {
-        const nudge = findCornerNudgeX(entity, nextY, map, dungeonState, playerKeyTools);
+        const nudge = findCornerNudgeX(entity, nextY, map, dungeonState, playerKeyTools, allowPits);
         if (nudge !== 0) {
           entity.x += nudge * Math.min(Math.abs(dy), 2.5);
         }
@@ -132,16 +133,17 @@ function findCornerNudgeX(
   map: TileMap,
   dungeonState: DungeonLocalState,
   playerKeyTools: readonly string[] = [],
+  allowPits = true,
 ): number {
   const maxProbe = 10;
   for (let offset = 2; offset <= maxProbe; offset += 2) {
     if (
-      map.canOccupy(entity.x - offset, targetY, entity.radius, entity.z, dungeonState, playerKeyTools)
+      map.canOccupy(entity.x - offset, targetY, entity.radius, entity.z, dungeonState, playerKeyTools, allowPits)
     ) {
       return -1;
     }
     if (
-      map.canOccupy(entity.x + offset, targetY, entity.radius, entity.z, dungeonState, playerKeyTools)
+      map.canOccupy(entity.x + offset, targetY, entity.radius, entity.z, dungeonState, playerKeyTools, allowPits)
     ) {
       return 1;
     }
@@ -155,16 +157,17 @@ function findCornerNudgeY(
   map: TileMap,
   dungeonState: DungeonLocalState,
   playerKeyTools: readonly string[] = [],
+  allowPits = true,
 ): number {
   const maxProbe = 10;
   for (let offset = 2; offset <= maxProbe; offset += 2) {
     if (
-      map.canOccupy(targetX, entity.y - offset, entity.radius, entity.z, dungeonState, playerKeyTools)
+      map.canOccupy(targetX, entity.y - offset, entity.radius, entity.z, dungeonState, playerKeyTools, allowPits)
     ) {
       return -1;
     }
     if (
-      map.canOccupy(targetX, entity.y + offset, entity.radius, entity.z, dungeonState, playerKeyTools)
+      map.canOccupy(targetX, entity.y + offset, entity.radius, entity.z, dungeonState, playerKeyTools, allowPits)
     ) {
       return 1;
     }

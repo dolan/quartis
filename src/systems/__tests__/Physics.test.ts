@@ -34,7 +34,7 @@ function makePlayer(x: number, y: number, z: 0 | 1 | 2): PlayerEntity {
     hitStunMs: 0,
     knockbackVx: 0,
     knockbackVy: 0,
-    boomerangCooldownMs: 0,
+    grappleCooldownMs: 0,
     beamCooldownMs: 0,
     railgunCooldownMs: 0,
     spinChargeMs: 0,

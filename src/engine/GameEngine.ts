@@ -33,7 +33,7 @@ import { preloadSpriteAssets } from '../render/SpriteAssets.ts';
 import {
   fireParticleBeam,
   fireRailgun,
-  launchBoomerang,
+  launchGrappleReel,
   startMeleeAttack,
   updateEnemies,
   updatePlayerAttack,
@@ -563,7 +563,10 @@ export class GameEngine {
       hitStunMs: 0,
       knockbackVx: 0,
       knockbackVy: 0,
-      boomerangCooldownMs: 0,
+      grappleCooldownMs: 0,
+      grappleReel: null,
+      pitFall: null,
+      safeAnchor: { x: spawnPos.x, y: spawnPos.y, z: sp.z },
       beamCooldownMs: 0,
       railgunCooldownMs: 0,
       spinChargeMs: 0,
@@ -1219,6 +1222,15 @@ export class GameEngine {
       onEnemyKilled: (enemy) => {
         this.handleEnemyKilled(enemy);
       },
+      onEnemyPitFall: (enemy) => {
+        // Award XP & spawn drops at the player's safe ledge so loot is never lost in the shaft!
+        const savedX = enemy.x;
+        const savedY = enemy.y;
+        enemy.x = this.player.x;
+        enemy.y = this.player.y;
+        this.handleEnemyKilled(enemy);
+        this.spawnFloatingText(savedX, savedY - 6, enemy.z, 'RING OUT!', '#38bdf8');
+      },
       onEnemyDeflected: (enemy, hint) => {
         this.sfx.play('door_locked');
         this.spawnFloatingText(enemy.x, enemy.y - 6, enemy.z, 'DEFLECTED!', '#f59e0b');
@@ -1226,6 +1238,46 @@ export class GameEngine {
           this.deflectToastCooldownMs = 2800;
           this.pushToast(`${enemy.name}: Armor Held`, hint, '#f59e0b', 3800);
         }
+      },
+      onSwitchHit: (switchMeta, tx, ty) => {
+        const swCenter = this.map.tileCenter(tx, ty);
+        if (switchMeta.toggleable) {
+          const isNowOn = toggleDungeonSwitch(this.dungeonState, switchMeta.dungeonId, switchMeta.switchId);
+          this.sfx.play('breaker_switch');
+          this.spawnFloatingText(
+            swCenter.x,
+            swCenter.y,
+            this.player.z,
+            `${switchMeta.label}: ${isNowOn ? 'ON' : 'OFF'}`,
+            isNowOn ? '#4ade80' : '#fb923c',
+          );
+        } else if (triggerDungeonSwitch(this.dungeonState, switchMeta.dungeonId, switchMeta.switchId)) {
+          this.sfx.play('breaker_switch');
+          this.spawnFloatingText(swCenter.x, swCenter.y, this.player.z, 'BREAKER TRIPPED!', '#4ade80');
+          this.activeMarquee = {
+            id: `marquee_${nextUiId++}`,
+            speaker: 'Busbar Breaker',
+            text: switchMeta.label,
+            accentColor: '#4ade80',
+            ageMs: 0,
+            lifetimeMs: 3600,
+          };
+        }
+      },
+      onGrappleLatch: (targetX, targetY, anchorX, anchorY, z) => {
+        this.sfx.play('ledge_hop');
+        this.player.grappleReel = {
+          active: true,
+          startX: this.player.x,
+          startY: this.player.y,
+          targetX,
+          targetY,
+          anchorX,
+          anchorY,
+          z,
+        };
+        this.player.spinChargeMs = 0;
+        this.spinReadyPlayed = false;
       },
       onPlayerDamaged: (damage, damageKind) => {
         if (damageKind === 'beam') {
@@ -1301,8 +1353,8 @@ export class GameEngine {
     p.animTime += dt;
 
     if (p.iFramesMs > 0) p.iFramesMs = Math.max(0, p.iFramesMs - dtMs);
-    if (p.boomerangCooldownMs > 0) {
-      p.boomerangCooldownMs = Math.max(0, p.boomerangCooldownMs - dtMs);
+    if (p.grappleCooldownMs > 0) {
+      p.grappleCooldownMs = Math.max(0, p.grappleCooldownMs - dtMs);
     }
     if (p.beamCooldownMs > 0) {
       p.beamCooldownMs = Math.max(0, p.beamCooldownMs - dtMs);
@@ -1312,6 +1364,63 @@ export class GameEngine {
     }
     if (p.spinCooldownMs > 0) {
       p.spinCooldownMs = Math.max(0, p.spinCooldownMs - dtMs);
+    }
+
+    // Active Z-level pit fall recovery animation
+    if (p.pitFall?.active) {
+      p.moving = false;
+      p.spinChargeMs = 0;
+      this.spinReadyPlayed = false;
+      this.sfx.setFootstepLoop(null);
+      p.pitFall.elapsed += dt;
+      if (p.pitFall.elapsed >= p.pitFall.duration) {
+        const fallDmg = Math.max(
+          COMBAT_CONFIG.pitFallMinDamage,
+          Math.round(this.playerState.stats.maxHp * COMBAT_CONFIG.pitFallDamageRatio),
+        );
+        this.playerState.stats.hp = Math.max(0, this.playerState.stats.hp - fallDmg);
+        const rx = p.pitFall.respawnX;
+        const ry = p.pitFall.respawnY;
+        const rz = p.pitFall.respawnZ;
+        p.pitFall = null;
+        p.vx = 0;
+        p.vy = 0;
+        p.knockbackVx = 0;
+        p.knockbackVy = 0;
+        p.hitStunMs = 0;
+        if (this.playerState.stats.hp <= 0) {
+          this.respawnPlayer();
+        } else {
+          p.x = rx;
+          p.y = ry;
+          p.z = rz;
+          p.iFramesMs = COMBAT_CONFIG.pitFallRecoveryIFramesMs;
+          this.sfx.play('player_hit_touch');
+          this.spawnFloatingText(p.x, p.y - 8, p.z, `-${fallDmg} HP`, '#f87171');
+        }
+      }
+      return;
+    }
+
+    // Active Magnetic Grapple-Reel pull across an open pit/gap
+    if (p.grappleReel?.active) {
+      p.moving = false;
+      this.sfx.setFootstepLoop(null);
+      const dx = p.grappleReel.targetX - p.x;
+      const dy = p.grappleReel.targetY - p.y;
+      const dist = Math.hypot(dx, dy);
+      const step = COMBAT_CONFIG.grappleReelPlayerSpeed * dt;
+      if (dist <= step + 2) {
+        p.x = p.grappleReel.targetX;
+        p.y = p.grappleReel.targetY;
+        p.z = p.grappleReel.z;
+        p.grappleReel = null;
+        p.safeAnchor = { x: p.x, y: p.y, z: p.z };
+      } else {
+        p.x += (dx / dist) * step;
+        p.y += (dy / dist) * step;
+      }
+      return;
     }
 
     if (p.hop.active) {
@@ -1335,10 +1444,14 @@ export class GameEngine {
         this.map,
         this.dungeonState,
         this.playerState.keyTools,
+        true,
       );
       p.knockbackVx *= 0.85;
       p.knockbackVy *= 0.85;
       p.moving = false;
+      if (this.map.isOverPit(p.x, p.y, p.z)) {
+        this.triggerPlayerPitFall();
+      }
       return;
     }
 
@@ -1388,7 +1501,17 @@ export class GameEngine {
       this.map,
       this.dungeonState,
       this.playerState.keyTools,
+      true,
     );
+
+    if (this.map.isOverPit(p.x, p.y, p.z)) {
+      this.triggerPlayerPitFall();
+      return;
+    } else if (
+      this.map.canOccupy(p.x, p.y, p.radius, p.z, this.dungeonState, this.playerState.keyTools, false)
+    ) {
+      p.safeAnchor = { x: p.x, y: p.y, z: p.z };
+    }
 
     const movedStep = Math.hypot(p.x - prevX, p.y - prevY) > 0.15;
     if (hasMove && movedStep && !p.attack.active) {
@@ -1464,8 +1587,8 @@ export class GameEngine {
     if (input.itemPressed) {
       p.spinChargeMs = 0;
       this.spinReadyPlayed = false;
-      if (launchBoomerang(p, this.playerState, this.projectiles)) {
-        this.sfx.play('boomerang_throw');
+      if (launchGrappleReel(p, this.playerState, this.projectiles)) {
+        this.sfx.play('grapple_fire');
       }
     }
     if (input.eatPressed) {
@@ -1823,6 +1946,7 @@ export class GameEngine {
         this.map,
         this.dungeonState,
         this.playerState.keyTools,
+        false,
       );
       if (res.blockedX || res.blockedY) {
         npc.moving = false;
@@ -1833,6 +1957,32 @@ export class GameEngine {
         npc.patrolTargetY = npc.spawnY + Math.sin(angle) * r;
       }
     }
+  }
+
+  private triggerPlayerPitFall(): void {
+    const p = this.player;
+    if (p.pitFall?.active) return;
+    const anchor = p.safeAnchor ?? {
+      x: this.map.tileCenter(this.map.data.playerSpawn.tileX, this.map.data.playerSpawn.tileY).x,
+      y: this.map.tileCenter(this.map.data.playerSpawn.tileX, this.map.data.playerSpawn.tileY).y,
+      z: this.map.data.playerSpawn.z,
+    };
+    p.pitFall = {
+      active: true,
+      elapsed: 0,
+      duration: COMBAT_CONFIG.pitFallDurationSec,
+      fallX: p.x,
+      fallY: p.y,
+      z: p.z,
+      respawnX: anchor.x,
+      respawnY: anchor.y,
+      respawnZ: anchor.z,
+    };
+    p.spinChargeMs = 0;
+    this.spinReadyPlayed = false;
+    this.sfx.setFootstepLoop(null);
+    this.sfx.play('ledge_hop');
+    this.spawnFloatingText(p.x, p.y - 6, p.z, 'SHAFT FALL!', '#fb923c');
   }
 
   private interactWithNpc(npc: NpcEntity): void {

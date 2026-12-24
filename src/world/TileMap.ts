@@ -157,12 +157,23 @@ export class TileMap {
     return progress.openedDoors.includes(doorId);
   }
 
+  isPitTile(tx: number, ty: number, z: Elevation): boolean {
+    if (!this.inBounds(tx, ty)) return false;
+    return this.getTile(tx, ty, z).kind === 'pit';
+  }
+
+  isOverPit(x: number, y: number, z: Elevation): boolean {
+    const { tx, ty } = this.worldToTile(x, y);
+    return this.isPitTile(tx, ty, z);
+  }
+
   isTileWalkableAtZ(
     tx: number,
     ty: number,
     z: Elevation,
     dungeonState: DungeonLocalState,
     playerKeyTools: readonly string[] = [],
+    allowPits = true,
   ): boolean {
     if (!this.inBounds(tx, ty)) {
       return false;
@@ -184,6 +195,8 @@ export class TileMap {
       case 'rail_track':
       case 'dock':
         return true;
+      case 'pit':
+        return allowPits;
       case 'stairs':
         return Boolean(cell.stairs && (z === cell.stairs.lowZ || z === cell.stairs.highZ));
       case 'door':
@@ -259,6 +272,7 @@ export class TileMap {
     z: Elevation,
     dungeonState: DungeonLocalState,
     playerKeyTools: readonly string[] = [],
+    allowPits = true,
   ): boolean {
     const left = x - radius;
     const right = x + radius;
@@ -295,7 +309,7 @@ export class TileMap {
           }
         }
 
-        if (!this.isTileWalkableAtZ(tx, ty, checkZ, dungeonState, playerKeyTools)) {
+        if (!this.isTileWalkableAtZ(tx, ty, checkZ, dungeonState, playerKeyTools, allowPits)) {
           return false;
         }
 

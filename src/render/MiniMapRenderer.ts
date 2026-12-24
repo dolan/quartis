@@ -306,6 +306,8 @@ export function getMiniTileColor(
         return '#0e4d69';
       case 'lava':
         return '#f97316';
+      case 'pit':
+        return '#05070d';
       case 'crystal':
         return '#38bdf8';
       case 'bridge':

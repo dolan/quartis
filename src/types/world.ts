@@ -32,6 +32,7 @@ export type TileKind =
   | 'accent'
   | 'water'
   | 'lava'
+  | 'pit'
   | 'flora'
   | 'bush_hedge'
   | 'farm_fence'

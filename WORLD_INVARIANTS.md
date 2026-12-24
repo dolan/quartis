@@ -74,13 +74,15 @@ Every dungeon puzzle, environmental trap, and boss mechanic should instantiate o
 ## 5. Canonical World Map, Staging Villages & Progression Graph
 
 ### Overworld Hubs (Terresla)
-- **Charterdown:** Main settlement, stasis-hull drydock, legal records, longevity clinic, primary nanite vats.
-- **Breadbasket:** Bio-compatible agricultural belt; wildlife grinding and ship-stores production.
-- **Tollgate:** Freight interchange, black-market bazaar, rumors, convoy contracts.
-- **The Flank:** Terraced mining colony on Terresla's massive inactive shield volcano.
-- **Sumpwell:** Water catchment and industrial coolant depot feeding Aquatis.
-- **Dead Drop:** Silent primary relay dish array built for the Lattice ping (**endgame site**).
-- **Outliers:** Unchartered hermit cottages (**The Blind**, **Zero-Sum**) for secret upgrades and lore.
+- **Charterdown (`[D2]`):** Main settlement, stasis-hull drydock, legal records, longevity clinic, primary nanite vats.
+- **Breadbasket (`[E1]`):** Bio-compatible agricultural belt; wildlife grinding, West Orb Factory, and ship-stores production.
+- **Tollgate (`[E3]`):** Rough frontier freight interchange, black-market bazaar, rumors, convoy contracts.
+- **The Flank (`[A1]`–`[A3]`):** Terraced mining ridge on Terresla's massive inactive shield volcano (summit hermit shack *The Blind* at `[A2]`).
+- **Sumpwell (`[C4]`–`[D5]`):** Water catchment, curving river ferry corridor (`[D4]`, `[E4]`), and industrial coolant depot feeding Weir's Edge (`[C6]`) & Aquatis.
+- **Cinderstep (`[A5]`):** Rough kiln settlement on the active hotspot margin (staging hub for Magmasa & east railroad terminus).
+- **Karstwatch (`[F6]`):** Rough crystal-fault camp (staging hub for Quartis Depths).
+- **Dead Drop (`[A7]`):** Silent primary relay dish array built for the Lattice ping (**endgame site**).
+- **Outliers:** Unchartered hermit cottages (**The Blind** `[A2]`, **Zero-Sum** `[F0]`) for secret upgrades and lore.
 
 ### Staging Villages → Underworlds
 Every staging village must include three standard utility stations: **(1) Nanite Fuel Vendor**, **(2) Field Kitchen / Food Stall**, and **(3) Nanite Factory / Matter Printer**.
@@ -89,11 +91,11 @@ Every staging village must include three standard utility stations: **(1) Nanite
 | :---: | :--- | :--- | :--- | :--- | :--- |
 | 1 | **Locksmouth** | **Stratoa** (Ancient Basalt Lava Tubes) | Foreman Halloway, Pippa (Fuel), Old Gus (Printer) | Spallation snow, flux slip, quench traps | *Sacrificial Shim Pack* (`2x Meteor + Raw Basalt Slag`); **Spallation-Rated Visor** (`1x Astral Orb + Tinted Silica`) |
 | 2 | **Weir's Edge** | **Aquatis** (Flooded Cold-Sink Basin) | Maren (Dockmaster), Splicer Jin (Food), "Two-Tone" Reyes (Printer) | Dielectric arcing, wet busbars, EM-drawn sea beasts, pirate blockades | **Passivation Cladding Kit** (`2x Astral Orb + Basin Ceramic`); *Amphibious Thruster Cell* (`1x Meteor + Sunken Relay Core`) |
-| 3 | **Cinderstep** | **Magmasa** (Active Hotspot Plume) | Kiln-Boss Tarek, Nadia (Fuel/Cooling), *The Forge* (Printer) | High ambient heat, bulk annealing kilns, eddy-hotspots, hysteresis creep | **Hysteresis-Reset Frame** (`2x Meteor + 2x Astral Orb`); *Annealed Heat-Sink Liner* (`1x Meteor + Magmasa Vent Core`) |
-| 4 | **Karstwatch** | **Quartis** (Deep Sealed Crystal Karst) | Chief Refiner Okafor, Quartermaster Bell, *The Last Fab* (Printer) | Sealed crystal chambers, high-purity extraction, syndicate holdouts | **Aperture-Grade Housing** (`3x Meteor + 3x Astral Orb + High-Purity Quartis`); *Overclocked Nanite Pack* (`1x Astral Orb + Refined Feedstock`) |
+| 3 | **Cinderstep** (`[A5]`) | **Magmasa** (Active Hotspot Plume) | Kiln-Boss Tarek, Nadia (Fuel/Cooling), *The Forge* (Printer) | High ambient heat, bulk annealing kilns, eddy-hotspots, hysteresis creep | **Hysteresis-Reset Frame** (`2x Meteor + 2x Astral Orb + 1x Magmasa Vent Core`); **Annealed Heat-Sink Liner** (`1x Meteor + 1x Magmasa Vent Core`, dual-purpose thermal liner & Quartis Annex `keyTool`); *Railgun Capacitor Cell* (`1x Meteor + 1x Magmasa Vent Core`) |
+| 4 | **Karstwatch** (`[F6]`) | **Quartis** (Deep Sealed Crystal Karst) | Chief Refiner Okafor, Quartermaster Bell, *The Last Fab* (Printer) | Sealed crystal chambers, high-purity extraction, syndicate holdouts | **Aperture-Grade Housing** (`3x Meteor + 3x Astral Orb + 1x High-Purity Quartis`); *Overclocked Nanite Pack* (`1x Astral Orb + 1x Refined Feedstock`); *Karst Capacitor Cell* (`1x Meteor + 1x Refined Feedstock`) |
 
 ### Progression & Anti-Softlock Alignment
-- **Key Tools (`PlayerState.keyTools`)** store permanent Matter Printer unlocks (`Spallation-Rated Visor`, `Passivation Cladding Kit`, `Hysteresis-Reset Frame`, `Aperture-Grade Housing`)—non-droppable, non-sellable.
+- **Key Tools (`PlayerState.keyTools`)** store permanent Matter Printer unlocks (`Spallation-Rated Visor`, `Passivation Cladding Kit`, `Amphibious Thruster Cell`, `Hysteresis-Reset Frame`, `Annealed Heat-Sink Liner`, `Aperture-Grade Housing`)—non-droppable, non-sellable.
 - **Rare Drops (`Meteor`, `Astral Orb`) & Frontier Maintenance Economy:** World-wide Meteor drops are scarce (`3%`) and random Astral Orb drops are near-zero (`0.2%`). Players acquire Astral Orbs from rare chests, NPC kill-bounty contracts, Colonial Survey Towers, or synthesizing **`5× Meteors + 15% Nanites → 1× Astral Orb`** at Terresla's **only 2 Orb Factories** (Breadbasket in the West, Weir's Edge in the East). High-risk Meteor farming lives in **The Bolide Scar (`[A0]`)** (`42%` drop rate from tough Apex mobs & flying *Basalt Amber-Wings*). Matter Printer catalytic vats require `1× Astral Orb` to prime; repairing the **River Ferry Skiff & Paired Docks** (`[D4]`, `[E4]`) and the **Locksmouth ↔ Cinderstep Colonial Railroad** (`[B1]..[A5]`) consumes nanites and Orbs/Meteors for permanent world traversal.
 - **Dungeon Keys (`DungeonLocalState[dungeonId].keysHeld`)** stay strictly scoped to their home dungeon (`Zero-Softlock Rule`).
 

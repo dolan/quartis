@@ -33,6 +33,29 @@ export interface AttackState {
   hitEnemyIds: Set<string>;
 }
 
+export interface GrappleReelState {
+  active: boolean;
+  startX: number;
+  startY: number;
+  targetX: number;
+  targetY: number;
+  anchorX: number;
+  anchorY: number;
+  z: Elevation;
+}
+
+export interface PitFallState {
+  active: boolean;
+  elapsed: number;
+  duration: number;
+  fallX: number;
+  fallY: number;
+  z: Elevation;
+  respawnX: number;
+  respawnY: number;
+  respawnZ: Elevation;
+}
+
 export interface PlayerEntity {
   x: number;
   y: number;
@@ -47,7 +70,10 @@ export interface PlayerEntity {
   hitStunMs: number;
   knockbackVx: number;
   knockbackVy: number;
-  boomerangCooldownMs: number;
+  grappleCooldownMs: number;
+  grappleReel?: GrappleReelState | null;
+  pitFall?: PitFallState | null;
+  safeAnchor?: { x: number; y: number; z: Elevation };
   beamCooldownMs: number;
   railgunCooldownMs: number;
   spinChargeMs: number;
@@ -162,7 +188,7 @@ export interface RealtimeMarqueeState {
 
 export interface ProjectileEntity {
   id: string;
-  kind: 'boomerang' | 'particle_beam' | 'railgun_slug';
+  kind: 'grapple_hook' | 'particle_beam' | 'railgun_slug';
   owner: 'player';
   sourceWeaponId?: string;
   x: number;
@@ -175,6 +201,7 @@ export interface ProjectileEntity {
   distanceTraveled: number;
   maxDistance: number;
   returning: boolean;
+  crossedGap?: boolean;
   spinAngle: number;
   hitEnemyIds: Set<string>;
   alive: boolean;

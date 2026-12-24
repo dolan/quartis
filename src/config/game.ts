@@ -26,10 +26,18 @@ export const COMBAT_CONFIG = {
   spinKnockbackMultiplier: 1.45,
   spinChargeMoveSpeedFactor: 0.65,
 
-  boomerangSpeed: 280,
-  boomerangMaxDistance: 148,
-  boomerangCooldownMs: 180,
-  boomerangDamageMultiplier: 0.75,
+  // Magnetic Grapple-Reel (replaces boomerang: scoops drops, trips switches, yanks light foes, reels across gaps)
+  grappleSpeed: 360,
+  grappleReturnSpeed: 420,
+  grappleMaxDistance: 168,
+  grappleCooldownMs: 200,
+  grappleDamageMultiplier: 0.65,
+  grapplePullSpeed: 235,
+  grappleReelPlayerSpeed: 340,
+  pitFallDurationSec: 0.38,
+  pitFallDamageRatio: 0.2,
+  pitFallMinDamage: 4,
+  pitFallRecoveryIFramesMs: 900,
 
   particleBeamSpeed: 420,
   particleBeamMaxDistance: 224,

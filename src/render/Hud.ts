@@ -827,7 +827,7 @@ export class HudRenderer {
     viewportHeight: number,
     fps: number,
   ): void {
-    const text = `WASD/Arrows: Move  •  Space/J: Slash  •  Shift/K: Boomerang  •  E: Interact  •  Touch: L-DPad / R-Rocker  •  ${fps} FPS`;
+    const text = `WASD/Arrows: Move  •  Space/J: Slash  •  Shift/K: Grapple-Reel  •  E: Interact  •  Touch: L-DPad / R-Rocker  •  ${fps} FPS`;
 
     ctx.font = '10px ui-monospace, monospace';
     ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';

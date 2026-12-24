@@ -16,6 +16,8 @@
 | **Cinderstep** | `[A5]` | Rough Outpost | **UW3 Magmasa** entrance, *Tarek's Annealing House* (Printer + Bounty NPC *Kiln-Scout Veda*), **East Rail Depot** (`[A5]`) |
 | **Karstwatch** | `[F6]` | Rough Outpost | **UW4 Quartis Depths** entrance, *Okafor's Refining Lab* (Printer + Dead Drop Checklist), Kitchen, Refuel |
 | **Dead Drop Ridge** | `[A7]` | Endgame Site | **END Dead Drop** entrance (Primary Lattice Relay) |
+| **The Flank** | `[A1]`–`[A3]` | Volcano Ridge | Inactive shield volcano range; summit holds *The Blind* (`[A2]`) and Flank Scree Survey Tower (`[A3]`) |
+| **Sumpwell** | `[C4]`–`[D5]` | Coolant Basin | Water catchment wetlands, curving river ferry corridor (`[D4]`/`[E4]`), and Sumpwell Weir Survey Tower (`[C5]`) |
 | **The Blind** | `[A2]` | Outlier Cottage | Hermit who knows the **Magmasa Annex 5-valve code** (must visit in person) + `2× Meteor` chest + Geology book |
 | **Zero-Sum** | `[F0]` | Outlier Cottage | Hidden `1× Astral Orb` chest + Syndicate manifesto |
 | **The Bolide Scar** | `[A0]` | Hazard Basin | High-risk Apex farming zone: **`42%` Meteor drop rate** + `3× Meteor` chest |
@@ -26,6 +28,8 @@
 ## 2. Weapons & Armor
 
 Weapons are permanently stored in `Owned Weapons` and switched anytime from **Inventory (`I`)** once you meet `Min LV`.
+
+- **Secondary Tool — Magnetic Grapple-Reel (`K` / `Shift` / Gamepad `B` / Mobile Right-Slide):** Fires a tethered magnetic grapple hook on your current `z` layer that scoops drops (Scrip, Meteors, Orbs, Salvage) across gaps, trips distant mechanical breaker switches, interrupts/pulls light enemies, and reels you across short open pit gaps when latching onto solid anchor walls/pillars.
 
 ### Weapons
 

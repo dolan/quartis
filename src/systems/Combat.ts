@@ -6,7 +6,7 @@ import type {
   ProjectileEntity,
 } from '../types/entities.ts';
 import type { DungeonLocalState, PlayerState } from '../types/state.ts';
-import type { Direction } from '../types/world.ts';
+import type { Direction, Elevation, SwitchMeta } from '../types/world.ts';
 import { directionVector, type TileMap } from '../world/TileMap.ts';
 import {
   moveEntityWithCollision,
@@ -23,8 +23,11 @@ export interface CombatCallbacks {
   onEnemyDamaged: (enemy: EnemyEntity, damage: number) => void;
   onEnemyKilled: (enemy: EnemyEntity) => void;
   onEnemyDeflected?: (enemy: EnemyEntity, hint?: string) => void;
+  onEnemyPitFall?: (enemy: EnemyEntity) => void;
   onPlayerDamaged: (damage: number, damageKind?: PlayerDamageKind, sourceEnemy?: EnemyEntity) => void;
   onDropCollected: (drop: DropEntity) => void;
+  onSwitchHit?: (switchMeta: SwitchMeta, tx: number, ty: number) => void;
+  onGrappleLatch?: (targetX: number, targetY: number, anchorX: number, anchorY: number, z: Elevation) => void;
 }
 
 /**
@@ -379,46 +382,53 @@ export function fireRailgun(
   return 'fired';
 }
 
-export function launchBoomerang(
+export function launchGrappleReel(
   player: PlayerEntity,
   playerState: PlayerState,
   projectiles: ProjectileEntity[],
 ): boolean {
-  if (player.hop.active || player.hitStunMs > 0 || player.boomerangCooldownMs > 0) {
+  if (
+    player.hop.active ||
+    player.grappleReel?.active ||
+    player.pitFall?.active ||
+    player.hitStunMs > 0 ||
+    player.grappleCooldownMs > 0
+  ) {
     return false;
   }
-  // Keep at most one active player boomerang at a time for classic Zelda feel
-  if (projectiles.some((p) => p.alive && p.owner === 'player' && p.kind === 'boomerang')) {
+  // Keep at most one active Magnetic Grapple-Reel cable at a time
+  if (projectiles.some((p) => p.alive && p.owner === 'player' && p.kind === 'grapple_hook')) {
     return false;
   }
 
   const { dx, dy } = directionVector(player.facing);
   const damage = Math.max(
     2,
-    Math.round(getEffectiveAttack(playerState) * COMBAT_CONFIG.boomerangDamageMultiplier),
+    Math.round(getEffectiveAttack(playerState) * COMBAT_CONFIG.grappleDamageMultiplier),
   );
 
   projectiles.push({
     id: `proj_${nextProjectileId++}`,
-    kind: 'boomerang',
+    kind: 'grapple_hook',
     owner: 'player',
-    sourceWeaponId: 'boomerang',
+    sourceWeaponId: 'grapple_reel',
     x: player.x + dx * 12,
     y: player.y + dy * 12,
-    vx: dx * COMBAT_CONFIG.boomerangSpeed,
-    vy: dy * COMBAT_CONFIG.boomerangSpeed,
+    vx: dx * COMBAT_CONFIG.grappleSpeed,
+    vy: dy * COMBAT_CONFIG.grappleSpeed,
     z: player.z,
     radius: 7,
     damage,
     distanceTraveled: 0,
-    maxDistance: COMBAT_CONFIG.boomerangMaxDistance,
+    maxDistance: COMBAT_CONFIG.grappleMaxDistance,
     returning: false,
-    spinAngle: 0,
+    crossedGap: false,
+    spinAngle: Math.atan2(dy, dx),
     hitEnemyIds: new Set<string>(),
     alive: true,
   });
 
-  player.boomerangCooldownMs = COMBAT_CONFIG.boomerangCooldownMs;
+  player.grappleCooldownMs = COMBAT_CONFIG.grappleCooldownMs;
   return true;
 }
 
@@ -498,8 +508,6 @@ export function updateProjectiles(
       continue;
     }
 
-    proj.spinAngle += dt * 18;
-
     if (!proj.returning) {
       const stepX = proj.vx * dt;
       const stepY = proj.vy * dt;
@@ -508,24 +516,53 @@ export function updateProjectiles(
 
       const { tx, ty } = map.worldToTile(nextX, nextY);
       const cell = map.getTile(tx, ty, proj.z);
-      const hitWall =
+
+      if (cell.kind === 'pit' || cell.kind === 'water') {
+        proj.crossedGap = true;
+      }
+
+      // Trip distant mechanical breaker switches on contact!
+      if (cell.kind === 'switch' && cell.switchMeta) {
+        callbacks.onSwitchHit?.(cell.switchMeta, tx, ty);
+        proj.returning = true;
+        proj.hitEnemyIds.clear();
+        continue;
+      }
+
+      const hitSolidAnchor =
         cell.kind === 'wall' ||
         cell.kind === 'cliff' ||
         cell.kind === 'pillar' ||
-        (cell.kind === 'door' &&
-          cell.door &&
-          !map.isDoorOpen(
-            cell.door.doorId,
-            cell.door.dungeonId,
-            dungeonState,
-            cell.door.requiredSwitchId,
-            cell.door.requiredKeyTool,
-            playerKeyTools,
-            cell.door.requiresMiniBossDefeated,
-            cell.door.requiredSwitchCombo,
-          ));
+        cell.kind === 'building' ||
+        cell.kind === 'crystal';
+      const hitClosedDoor =
+        cell.kind === 'door' &&
+        cell.door &&
+        !map.isDoorOpen(
+          cell.door.doorId,
+          cell.door.dungeonId,
+          dungeonState,
+          cell.door.requiredSwitchId,
+          cell.door.requiredKeyTool,
+          playerKeyTools,
+          cell.door.requiresMiniBossDefeated,
+          cell.door.requiredSwitchCombo,
+        );
 
-      if (hitWall || !map.inBounds(tx, ty)) {
+      if (hitSolidAnchor || hitClosedDoor || !map.inBounds(tx, ty)) {
+        // If the grapple crossed an open pit/water gap and latched onto a solid anchor, reel the player across!
+        if (hitSolidAnchor && proj.crossedGap && callbacks.onGrappleLatch) {
+          const speed = Math.hypot(proj.vx, proj.vy) || 1;
+          const dirX = proj.vx / speed;
+          const dirY = proj.vy / speed;
+          const landX = proj.x - dirX * 14;
+          const landY = proj.y - dirY * 14;
+          if (map.canOccupy(landX, landY, player.radius, proj.z, dungeonState, playerKeyTools, false)) {
+            callbacks.onGrappleLatch(landX, landY, nextX, nextY, proj.z);
+            proj.alive = false;
+            continue;
+          }
+        }
         proj.returning = true;
         proj.hitEnemyIds.clear();
       } else {
@@ -545,14 +582,14 @@ export function updateProjectiles(
         proj.alive = false;
         continue;
       }
-      const returnSpeed = COMBAT_CONFIG.boomerangSpeed * 1.15;
+      const returnSpeed = COMBAT_CONFIG.grappleReturnSpeed;
       proj.vx = (dx / dist) * returnSpeed;
       proj.vy = (dy / dist) * returnSpeed;
       proj.x += proj.vx * dt;
       proj.y += proj.vy * dt;
     }
 
-    // Hit enemies on the SAME z layer
+    // Hit enemies on the SAME z layer: deals light damage & yanks non-boss enemies toward the player!
     for (const enemy of enemies) {
       if (enemy.hp <= 0 || enemy.z !== proj.z) continue;
       if (proj.hitEnemyIds.has(enemy.id)) continue;
@@ -560,18 +597,28 @@ export function updateProjectiles(
       const dist = Math.hypot(enemy.x - proj.x, enemy.y - proj.y);
       if (dist <= enemy.radius + proj.radius) {
         proj.hitEnemyIds.add(enemy.id);
-        applyDamageToEnemy(enemy, proj.damage, proj.x, proj.y, callbacks, 1, proj.sourceWeaponId);
+        const hpBefore = enemy.hp;
+        applyDamageToEnemy(enemy, proj.damage, proj.x, proj.y, callbacks, 0.25, proj.sourceWeaponId);
+        // Magnetic yank pulls light non-boss enemies toward the player if not deflected
+        if (enemy.hp < hpBefore && enemy.hp > 0 && !enemy.isMiniBoss && !enemy.isMainBoss) {
+          const pullDx = player.x - enemy.x;
+          const pullDy = player.y - enemy.y;
+          const pullDist = Math.hypot(pullDx, pullDy) || 1;
+          enemy.knockbackVx = (pullDx / pullDist) * COMBAT_CONFIG.grapplePullSpeed;
+          enemy.knockbackVy = (pullDy / pullDist) * COMBAT_CONFIG.grapplePullSpeed;
+          enemy.hitStunMs = Math.max(enemy.hitStunMs, 220);
+        }
         if (!proj.returning) {
           proj.returning = true;
         }
       }
     }
 
-    // Classic Zelda touch: boomerang scoops up drops on the SAME z layer!
+    // Magnetic Grapple-Reel scoops up drops across gaps on the SAME z layer!
     for (const drop of drops) {
       if (drop.collected || drop.z !== proj.z) continue;
       const dist = Math.hypot(drop.x - proj.x, drop.y - proj.y);
-      if (dist <= proj.radius + 12) {
+      if (dist <= proj.radius + 14) {
         callbacks.onDropCollected(drop);
       }
     }
@@ -643,7 +690,7 @@ export function updateEnemies(
       continue;
     }
 
-    // Knockback + hit-stun
+    // Knockback + hit-stun (allows shoving non-flying enemies across open pit edges!)
     if (enemy.hitStunMs > 0) {
       enemy.hitStunMs = Math.max(0, enemy.hitStunMs - dtMs);
       if (enemy.isFlying) {
@@ -656,7 +703,30 @@ export function updateEnemies(
           enemy.knockbackVy * dt,
           map,
           dungeonState,
+          [],
+          true,
         );
+        if (map.isOverPit(enemy.x, enemy.y, enemy.z)) {
+          if (enemy.isMiniBoss || enemy.isMainBoss) {
+            const pitDmg = Math.max(8, Math.round(enemy.maxHp * 0.2));
+            enemy.hp = Math.max(1, enemy.hp - pitDmg);
+            enemy.x = enemy.spawnX;
+            enemy.y = enemy.spawnY;
+            enemy.knockbackVx = 0;
+            enemy.knockbackVy = 0;
+            callbacks.onEnemyDamaged(enemy, pitDmg);
+          } else {
+            enemy.hp = 0;
+            enemy.knockbackVx = 0;
+            enemy.knockbackVy = 0;
+            if (callbacks.onEnemyPitFall) {
+              callbacks.onEnemyPitFall(enemy);
+            } else {
+              callbacks.onEnemyKilled(enemy);
+            }
+          }
+          continue;
+        }
       }
       enemy.knockbackVx *= 0.86;
       enemy.knockbackVy *= 0.86;
@@ -671,7 +741,11 @@ export function updateEnemies(
     if (enemy.isFlying && distToPlayer <= COMBAT_CONFIG.enemyAggroRangePx * 1.25) {
       enemy.z = player.z;
     }
-    const sameLayer = (enemy.isFlying || enemy.z === player.z) && !player.hop.active;
+    const sameLayer =
+      (enemy.isFlying || enemy.z === player.z) &&
+      !player.hop.active &&
+      !player.pitFall?.active &&
+      !player.grappleReel?.active;
 
     const moveEnemy = (dx: number, dy: number): { blockedX: boolean; blockedY: boolean } => {
       if (enemy.isFlying) {
@@ -683,7 +757,8 @@ export function updateEnemies(
         enemy.y = nextY;
         return { blockedX, blockedY };
       }
-      return moveEntityWithCollision(enemy, dx, dy, map, dungeonState);
+      // Normal enemy AI avoids walking willingly into open pit shafts
+      return moveEntityWithCollision(enemy, dx, dy, map, dungeonState, [], false);
     };
 
     switch (enemy.aiState) {
