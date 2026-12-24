@@ -22,7 +22,7 @@ import { MusicManager } from '../audio/MusicManager.ts';
 import { resolveFootstepSurfaceForMap, SfxManager } from '../audio/SfxManager.ts';
 import { InputManager } from '../input/InputManager.ts';
 import { Camera } from '../render/Camera.ts';
-import { HudRenderer, type SafeAreaInsets } from '../render/Hud.ts';
+import { createDungeonTitleBanner, HudRenderer, type SafeAreaInsets } from '../render/Hud.ts';
 import { Renderer } from '../render/Renderer.ts';
 import { preloadSpriteAssets } from '../render/SpriteAssets.ts';
 import {
@@ -83,6 +83,7 @@ import {
 import { ExplorationTracker } from '../systems/Exploration.ts';
 import {
   deleteSaveSlot,
+  DUNGEON_MAP_IDS,
   listSaveSlotSummaries,
   readSaveSlot,
   resolveRestoreLocation,
@@ -92,6 +93,7 @@ import {
 import type {
   ChestEntity,
   DropEntity,
+  DungeonTitleBannerState,
   EnemyEntity,
   FloatingText,
   ModalDialogState,
@@ -159,6 +161,7 @@ export class GameEngine {
   private chests: ChestEntity[] = [];
   private floatingTexts: FloatingText[] = [];
   private toasts: ToastMessage[] = [];
+  private dungeonTitleBanner: DungeonTitleBannerState | null = null;
   private activeModal: ModalDialogState | null = null;
   private modalActionRequested: 'none' | 'next' | 'prev' | 'close' = 'none';
   private activeMarquee: RealtimeMarqueeState | null = null;
@@ -708,7 +711,12 @@ export class GameEngine {
       : DUNGEON_REVEAL_RADIUS_TILES;
     this.exploration.revealAround(mapDef.id, mapDef.width, mapDef.height, sp.tileX, sp.tileY, revealRadius);
 
-    this.pushToast(mapDef.name, mapDef.subtitle, '#f59e0b', 3800);
+    this.dungeonTitleBanner = null;
+    if (DUNGEON_MAP_IDS.has(mapDef.id)) {
+      this.dungeonTitleBanner = createDungeonTitleBanner(mapDef, `banner_${nextUiId++}`);
+    } else {
+      this.pushToast(mapDef.name, mapDef.subtitle, '#f59e0b', 3800);
+    }
     if (!this.titleScreenOpen) {
       this.music.playForMap(mapDef.id, mapDef.theme);
     }
@@ -1028,6 +1036,17 @@ export class GameEngine {
       this.activeMarquee.ageMs += dtMs;
       if (this.activeMarquee.ageMs >= this.activeMarquee.lifetimeMs) {
         this.activeMarquee = null;
+      }
+    }
+
+    if (this.dungeonTitleBanner) {
+      this.dungeonTitleBanner.ageMs += dtMs;
+      const totalMs =
+        this.dungeonTitleBanner.fadeInMs +
+        this.dungeonTitleBanner.holdMs +
+        this.dungeonTitleBanner.fadeOutMs;
+      if (this.dungeonTitleBanner.ageMs >= totalMs) {
+        this.dungeonTitleBanner = null;
       }
     }
 
@@ -2734,6 +2753,7 @@ export class GameEngine {
       dungeonState: this.dungeonState,
       enemiesRemaining: this.enemies.length,
       toasts: this.toasts,
+      dungeonTitleBanner: this.dungeonTitleBanner,
       activeModal: this.activeModal,
       activeMarquee: this.activeMarquee,
       uiTimeSec: this.uiElapsedSec,

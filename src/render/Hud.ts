@@ -1,13 +1,14 @@
 import type { InputConfig } from '../config/input.ts';
 import { t } from '../i18n/i18n.ts';
 import type {
+  DungeonTitleBannerState,
   ModalDialogState,
   RealtimeMarqueeState,
   ToastMessage,
 } from '../types/entities.ts';
 import type { TouchDebugState } from '../types/input.ts';
 import type { DungeonLocalState, PlayerState } from '../types/state.ts';
-import type { Elevation } from '../types/world.ts';
+import type { Elevation, MapDefinition, RegionTheme } from '../types/world.ts';
 import { getEffectiveAttack, getEffectiveDefense } from '../systems/Progression.ts';
 
 export interface SafeAreaInsets {
@@ -24,6 +25,7 @@ export interface HudRenderData {
   dungeonState: DungeonLocalState;
   enemiesRemaining: number;
   toasts: ToastMessage[];
+  dungeonTitleBanner: DungeonTitleBannerState | null;
   activeModal: ModalDialogState | null;
   activeMarquee: RealtimeMarqueeState | null;
   uiTimeSec: number;
@@ -33,6 +35,96 @@ export interface HudRenderData {
   fps: number;
   compactMode: boolean;
   safeInsets: SafeAreaInsets;
+}
+
+export const DUNGEON_TITLE_TIMING = {
+  fadeInMs: 500,
+  holdMs: 1000,
+  fadeOutMs: 2000,
+} as const;
+
+const DUNGEON_THEME_ACCENTS: Partial<Record<RegionTheme, string>> = {
+  stratoa: '#fbbf24',
+  aquatis: '#38bdf8',
+  magmasa: '#fb923c',
+  quartis: '#c084fc',
+  dead_drop: '#fde047',
+};
+
+export function createDungeonTitleBanner(
+  mapDef: Pick<MapDefinition, 'id' | 'name' | 'subtitle' | 'theme'>,
+  bannerId: string,
+): DungeonTitleBannerState {
+  const parts = mapDef.name.split(' — ');
+  const title = parts[0]?.trim() || mapDef.name;
+  const subtitle = parts.length > 1 ? parts.slice(1).join(' — ').trim() : mapDef.subtitle;
+
+  const eyebrowKey =
+    mapDef.id === 'dead_drop_annex'
+      ? 'banner.endgameAnnex'
+      : mapDef.id === 'dead_drop'
+        ? 'banner.endgame'
+        : mapDef.id.endsWith('_annex')
+          ? 'banner.annex'
+          : mapDef.id === 'quartis_m1_courtyard'
+            ? 'banner.test'
+            : 'banner.underworld';
+
+  const accentColor = (mapDef.theme && DUNGEON_THEME_ACCENTS[mapDef.theme]) || '#f59e0b';
+
+  return {
+    id: bannerId,
+    eyebrow: t(eyebrowKey),
+    title,
+    subtitle,
+    accentColor,
+    ageMs: 0,
+    fadeInMs: DUNGEON_TITLE_TIMING.fadeInMs,
+    holdMs: DUNGEON_TITLE_TIMING.holdMs,
+    fadeOutMs: DUNGEON_TITLE_TIMING.fadeOutMs,
+  };
+}
+
+export interface DungeonTitleMotion {
+  phase: 'fade_in' | 'hold' | 'fade_out' | 'done';
+  alpha: number;
+  offsetX: number;
+  done: boolean;
+}
+
+/**
+ * Pure animation evaluator for the floating dungeon entry title:
+ * - 0..fadeInMs (500ms): smooth ease-out fade in at rest
+ * - fadeInMs..fadeInMs+holdMs (1000ms): full opacity hold at rest
+ * - fadeInMs+holdMs..total (2000ms): smooth fade out while gently floating left
+ */
+export function computeDungeonTitleMotion(
+  banner: Pick<DungeonTitleBannerState, 'ageMs' | 'fadeInMs' | 'holdMs' | 'fadeOutMs'>,
+  viewportWidth: number,
+): DungeonTitleMotion {
+  const { ageMs, fadeInMs, holdMs, fadeOutMs } = banner;
+  const holdEndMs = fadeInMs + holdMs;
+  const totalMs = holdEndMs + fadeOutMs;
+  const driftDistancePx = clamp(64, viewportWidth * 0.14, 132);
+
+  if (ageMs <= 0) {
+    return { phase: 'fade_in', alpha: 0, offsetX: 0, done: false };
+  }
+  if (ageMs < fadeInMs) {
+    const t = clamp(0, ageMs / Math.max(1, fadeInMs), 1);
+    const alpha = 1 - Math.pow(1 - t, 2);
+    return { phase: 'fade_in', alpha, offsetX: 0, done: false };
+  }
+  if (ageMs < holdEndMs) {
+    return { phase: 'hold', alpha: 1, offsetX: 0, done: false };
+  }
+  if (ageMs < totalMs) {
+    const t = clamp(0, (ageMs - holdEndMs) / Math.max(1, fadeOutMs), 1);
+    const alpha = Math.pow(1 - t, 1.35);
+    const offsetX = -Math.pow(t, 1.45) * driftDistancePx;
+    return { phase: 'fade_out', alpha, offsetX, done: false };
+  }
+  return { phase: 'done', alpha: 0, offsetX: -driftDistancePx, done: true };
 }
 
 function clamp(min: number, val: number, max: number): number {
@@ -59,6 +151,16 @@ export class HudRenderer {
       // Modal dialog pauses gameplay and takes foreground priority
       this.drawModalDialog(ctx, viewportWidth, viewportHeight, data.activeModal, data);
     } else {
+      if (data.dungeonTitleBanner) {
+        this.drawDungeonTitleBanner(
+          ctx,
+          viewportWidth,
+          viewportHeight,
+          data.dungeonTitleBanner,
+          data.compactMode,
+          data.safeInsets,
+        );
+      }
       if (data.activeMarquee) {
         this.drawRealtimeMarquee(ctx, viewportWidth, viewportHeight, data.activeMarquee, data);
       } else {
@@ -77,6 +179,141 @@ export class HudRenderer {
         data.inputConfig,
         data.compactMode,
       );
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Non-blocking cinematic floating dungeon title banner rendered in the upper band
+   * on dungeon entry: 0.5s fade-in, 1.0s hold, 2.0s fade-out while floating left.
+   */
+  private drawDungeonTitleBanner(
+    ctx: CanvasRenderingContext2D,
+    viewportWidth: number,
+    viewportHeight: number,
+    banner: DungeonTitleBannerState,
+    compact: boolean,
+    safeInsets: SafeAreaInsets,
+  ): void {
+    const motion = computeDungeonTitleMotion(banner, viewportWidth);
+    if (motion.done || motion.alpha <= 0.005) return;
+
+    const centerX = viewportWidth / 2 + motion.offsetX;
+    const minTopY = compact ? Math.max(46, safeInsets.top + 42) : 68;
+    const topY = Math.round(
+      clamp(minTopY, viewportHeight * (compact ? 0.16 : 0.17), compact ? 74 : 134),
+    );
+
+    const eyebrowSize = compact ? 9.5 : 10.5;
+    const titleSize = Math.round(
+      compact ? clamp(19, viewportWidth * 0.056, 25) : clamp(24, viewportWidth * 0.038, 34),
+    );
+    const subtitleSize = Math.round(
+      compact ? clamp(11, viewportWidth * 0.032, 13) : clamp(12.5, viewportWidth * 0.018, 15),
+    );
+
+    const titleText = banner.title.toUpperCase();
+    const eyebrowText = banner.eyebrow.toUpperCase();
+    const subtitleText = banner.subtitle ?? '';
+
+    const titleFont = `800 ${titleSize}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+    const eyebrowFont = `700 ${eyebrowSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    const subtitleFont = `600 ${subtitleSize}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+
+    ctx.save();
+    ctx.globalAlpha = motion.alpha;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+
+    const maxTextW = Math.max(180, viewportWidth - (compact ? 36 : 96));
+
+    ctx.font = titleFont;
+    const titleW = Math.min(maxTextW, ctx.measureText(titleText).width);
+    ctx.font = subtitleFont;
+    const subW = subtitleText ? Math.min(maxTextW, ctx.measureText(subtitleText).width) : 0;
+    const contentW = Math.max(titleW, subW, compact ? 150 : 210);
+
+    const bandW = Math.min(viewportWidth - 12, contentW + (compact ? 72 : 128));
+    const bandH =
+      eyebrowSize + titleSize + (subtitleText ? subtitleSize + 18 : 10) + (compact ? 22 : 28);
+    const bandX = centerX - bandW / 2;
+    const bandY = topY;
+
+    // Soft feathered horizontal backdrop band (no heavy box blocking the dungeon)
+    const bgGrad = ctx.createLinearGradient(bandX, 0, bandX + bandW, 0);
+    bgGrad.addColorStop(0, 'rgba(6, 10, 20, 0)');
+    bgGrad.addColorStop(0.18, 'rgba(6, 10, 20, 0.56)');
+    bgGrad.addColorStop(0.5, 'rgba(6, 10, 20, 0.68)');
+    bgGrad.addColorStop(0.82, 'rgba(6, 10, 20, 0.56)');
+    bgGrad.addColorStop(1, 'rgba(6, 10, 20, 0)');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(bandX, bandY, bandW, bandH);
+
+    // Subtle top & bottom industrial hairline accents fading out to the sides
+    const ruleW = Math.min(bandW * 0.86, contentW + (compact ? 42 : 76));
+    const ruleX = centerX - ruleW / 2;
+    const ruleGrad = ctx.createLinearGradient(ruleX, 0, ruleX + ruleW, 0);
+    ruleGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    ruleGrad.addColorStop(0.25, banner.accentColor);
+    ruleGrad.addColorStop(0.75, banner.accentColor);
+    ruleGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+    ctx.save();
+    ctx.globalAlpha = motion.alpha * 0.72;
+    ctx.fillStyle = ruleGrad;
+    ctx.fillRect(ruleX, bandY, ruleW, 1.5);
+    ctx.fillRect(ruleX, bandY + bandH - 1.5, ruleW, 1.5);
+    ctx.restore();
+
+    // Small center diamond telemetry pip on the top hairline
+    const pipY = bandY + 0.75;
+    ctx.fillStyle = banner.accentColor;
+    ctx.beginPath();
+    ctx.moveTo(centerX, pipY - 3.5);
+    ctx.lineTo(centerX + 4.5, pipY);
+    ctx.lineTo(centerX, pipY + 3.5);
+    ctx.lineTo(centerX - 4.5, pipY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Category eyebrow
+    const eyebrowY = bandY + (compact ? 14 : 17) + eyebrowSize * 0.4;
+    ctx.font = eyebrowFont;
+    ctx.shadowColor = 'rgba(2, 6, 23, 0.9)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 1;
+    ctx.fillStyle = banner.accentColor;
+    ctx.fillText(eyebrowText, centerX, eyebrowY, maxTextW);
+
+    // Main bold dungeon title
+    const titleY = eyebrowY + titleSize + (compact ? 3 : 4);
+    ctx.font = titleFont;
+    ctx.shadowColor = 'rgba(2, 6, 23, 0.95)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(titleText, centerX, titleY, maxTextW);
+
+    // Optional subtitle + accent separator ticks
+    if (subtitleText) {
+      const divY = titleY + (compact ? 7 : 9);
+      const divW = Math.min(ruleW * 0.52, titleW * 0.85);
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.globalAlpha = motion.alpha * 0.55;
+      ctx.fillStyle = banner.accentColor;
+      ctx.fillRect(centerX - divW / 2, divY, divW, 1);
+      ctx.restore();
+
+      const subY = divY + subtitleSize + (compact ? 4 : 5);
+      ctx.font = subtitleFont;
+      ctx.shadowColor = 'rgba(2, 6, 23, 0.9)';
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 1;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(subtitleText, centerX, subY, maxTextW);
     }
 
     ctx.restore();

@@ -64,6 +64,11 @@ export const EN_LOCALE: LocaleDictionary = {
     'kind.note': 'Note',
     'kind.log': 'Field Log',
     'kind.sign': 'Sign',
+    'banner.underworld': 'UNDERWORLD SECTOR',
+    'banner.annex': 'UNDERWORLD ANNEX',
+    'banner.endgame': 'ENDGAME SECTOR',
+    'banner.endgameAnnex': 'RELAY SUB-ARRAY',
+    'banner.test': 'SECTOR ENTRY',
   },
   lore: {
     lore_fathers_diary: {

@@ -230,3 +230,15 @@ export interface ToastMessage {
   ageMs: number;
   lifetimeMs: number;
 }
+
+export interface DungeonTitleBannerState {
+  id: string;
+  eyebrow: string;
+  title: string;
+  subtitle?: string;
+  accentColor: string;
+  ageMs: number;
+  fadeInMs: number;
+  holdMs: number;
+  fadeOutMs: number;
+}
