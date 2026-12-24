@@ -16,6 +16,11 @@ import {
   getRailgunRechargeCost,
   getRefuelStayCost,
 } from '../config/shops.ts';
+import {
+  getAvailableFerryDestinations,
+  getFerryDockById,
+  type FerryDockId,
+} from '../config/ferry.ts';
 import type { ShopOpenPayload } from '../ui/ShopModal.ts';
 import { getLocalizedLore, t } from '../i18n/i18n.ts';
 import { MusicManager } from '../audio/MusicManager.ts';
@@ -109,7 +114,7 @@ import type { DungeonLocalState, PlayerState } from '../types/state.ts';
 import type { Direction, Elevation } from '../types/world.ts';
 import { TileMap } from '../world/TileMap.ts';
 import { getSectorAt, getSectorById } from '../world/overworld/OverworldAtlas.ts';
-import { getRiverCenterX, SECTOR_H, SECTOR_W } from '../world/overworld/sectorBuilder.ts';
+import { SECTOR_H, SECTOR_W } from '../world/overworld/sectorBuilder.ts';
 import { createMapById, DEFAULT_START_MAP_ID } from '../world/WorldRegistry.ts';
 
 let nextUiId = 1;
@@ -178,6 +183,7 @@ export class GameEngine {
   private sessionStarted = false;
   private pauseScreenOpen = false;
   private shopScreenOpen = false;
+  private ferryScreenOpen = false;
   private victoryScreenOpen = false;
   private miniBossEngaged = false;
   private bossMusicActive = false;
@@ -195,6 +201,7 @@ export class GameEngine {
   private spallationBlindAlpha = 0;
   private onMapChangeCallback: ((mapId: string) => void) | null = null;
   private onOpenShopCallback: ((payload: ShopOpenPayload) => void) | null = null;
+  private onOpenFerryCallback: ((fromDockId: FerryDockId) => void) | null = null;
   private onVictoryCallback: (() => void) | null = null;
   private onGamepadUiInputCallback: ((input: InputState) => void) | null = null;
   private onGamepadStatusCallback: ((name: string | null) => void) | null = null;
@@ -252,6 +259,10 @@ export class GameEngine {
     this.onOpenShopCallback = cb;
   }
 
+  onOpenFerry(cb: (fromDockId: FerryDockId) => void): void {
+    this.onOpenFerryCallback = cb;
+  }
+
   onVictory(cb: () => void): void {
     this.onVictoryCallback = cb;
   }
@@ -297,6 +308,32 @@ export class GameEngine {
       this.spinReadyPlayed = false;
       this.sfx.setFootstepLoop(null);
     }
+  }
+
+  setFerryScreenOpen(open: boolean): void {
+    this.ferryScreenOpen = open;
+    if (open) {
+      this.player.spinChargeMs = 0;
+      this.spinReadyPlayed = false;
+      this.sfx.setFootstepLoop(null);
+    }
+  }
+
+  travelToFerryDock(destDockId: FerryDockId): void {
+    const dest = getFerryDockById(destDockId);
+    this.sfx.play('portal_transition');
+    this.loadMap(dest.mapId, {
+      tileX: dest.landingTileX,
+      tileY: dest.landingTileY,
+      z: 0,
+      facing: dest.landingFacing,
+    });
+    this.pushToast(
+      `River Ferry — ${dest.name}`,
+      `Landed at [${dest.coord}] (${dest.bank === 'west' ? 'West' : 'East'} Bank).`,
+      '#38bdf8',
+      2800,
+    );
   }
 
   getCarriedFoodCount(): number {
@@ -908,7 +945,9 @@ export class GameEngine {
 
     return [
       `${this.map.data.name}`,
-      `LV ${p.level} (${p.avatar}) • Z = ${this.player.z} • ${this.fps} FPS`,
+      import.meta.env.DEV
+        ? `LV ${p.level} (${p.avatar}) • Z = ${this.player.z} • ${this.fps} FPS`
+        : `LV ${p.level} (${p.avatar})`,
       `ATK ${atk}  DEF ${def}  XP ${p.xp}/${p.xpToNext}`,
       `WPN: ${wpn}  RIGS: ${tools}`,
       `G:${p.gold}  KEY:${keys}  MET:${p.rareDrops.meteors}  ORB:${p.rareDrops.astralOrbs}`,
@@ -974,14 +1013,24 @@ export class GameEngine {
       inputState.backPressed ||
       inputState.lbPressed ||
       inputState.rbPressed ||
-      ((this.titleScreenOpen || this.pauseScreenOpen || this.shopScreenOpen || this.victoryScreenOpen) &&
+      ((this.titleScreenOpen ||
+        this.pauseScreenOpen ||
+        this.shopScreenOpen ||
+        this.ferryScreenOpen ||
+        this.victoryScreenOpen) &&
         (inputState.attackPressed || inputState.itemPressed))
     ) {
       this.onGamepadUiInputCallback?.(inputState);
     }
 
-    // TITLE SCREEN / ZELDA PAUSE SCREEN / SHOP MODAL / VICTORY CUTSCENE: freeze entire world simulation cleanly
-    if (this.titleScreenOpen || this.pauseScreenOpen || this.shopScreenOpen || this.victoryScreenOpen) {
+    // TITLE SCREEN / ZELDA PAUSE SCREEN / SHOP / FERRY / VICTORY CUTSCENE: freeze entire world simulation cleanly
+    if (
+      this.titleScreenOpen ||
+      this.pauseScreenOpen ||
+      this.shopScreenOpen ||
+      this.ferryScreenOpen ||
+      this.victoryScreenOpen
+    ) {
       this.sfx.setFootstepLoop(null);
       return;
     }
@@ -1918,16 +1967,17 @@ export class GameEngine {
       }
 
       case 'boat_dock': {
+        const dockId: FerryDockId = npc.dockId ?? 'west';
         const boatRepaired = this.playerState.worldFlags.includes('boat_repaired');
-        if (npc.dockId === 'west' && !boatRepaired) {
+        if (dockId === 'west' && !boatRepaired) {
           const rep = tryWorldRepair(this.playerState, 'boat_repaired', { nanites: 60, orbs: 1 });
           if (rep.ok) {
             this.sfx.play('matter_printer_craft');
             this.sfx.play('lattice_relay_ping');
-            this.pushToast('Ferry Skiff Repaired!', 'You can now cross the curving river forever between repaired docks!', '#38bdf8', 4600);
+            this.pushToast('Ferry Skiff Repaired!', 'You can now cross the curving river forever between working docks!', '#38bdf8', 4600);
             openOrStream(
               'Ferry Skiff Repaired!',
-              'Hull sealed with nanites and an Astral Orb! Interact with this dock again anytime to ferry across the river.',
+              'Hull sealed with nanites and an Astral Orb! Interact with any working dock to open the Ferry Route Chart and choose your landing.',
               '#38bdf8',
             );
           } else {
@@ -1939,12 +1989,16 @@ export class GameEngine {
           }
           break;
         }
-        if ((npc.dockId === 'east' || npc.dockId === 'south') && npc.flagId && !this.playerState.worldFlags.includes(npc.flagId)) {
+        if (
+          (dockId === 'south' || dockId === 'south_west') &&
+          npc.flagId &&
+          !this.playerState.worldFlags.includes(npc.flagId)
+        ) {
           const rep = tryWorldRepair(this.playerState, npc.flagId, { nanites: 40, meteors: 1 });
           if (rep.ok) {
             this.sfx.play('matter_printer_craft');
-            this.pushToast('River Dock Repaired!', 'This landing is now permanently linked to the river ferry!', '#38bdf8', 4000);
-            openOrStream('Dock Repaired!', 'Pilings welded! Interact again to board the ferry skiff.', '#38bdf8');
+            this.pushToast('Southern Crossing Repaired!', 'Both southern river landings are now linked to the ferry network!', '#38bdf8', 4200);
+            openOrStream('Dock Repaired!', 'Pilings welded! Interact again to choose any working dock on the Ferry Route Chart.', '#38bdf8');
           } else {
             openOrStream(
               npc.name,
@@ -1958,23 +2012,14 @@ export class GameEngine {
           openOrStream(npc.name, 'Repair the Ferry Skiff at the West River Dock [D4] first!', '#fb923c');
           break;
         }
-        // Ferry across to the next unlocked dock (flush against the curving river banks)!
-        this.sfx.play('portal_transition');
-        const d4WestX = getRiverCenterX(3, 13) - 4;
-        const d4EastX = getRiverCenterX(3, 13) + 4;
-        const e4SouthX = getRiverCenterX(4, 13) + 4;
-        if (npc.dockId === 'west') {
-          this.loadMap('ow_D4', { tileX: d4EastX, tileY: 13, z: 0, facing: 'right' });
-        } else if (npc.dockId === 'east') {
-          if (this.playerState.worldFlags.includes('dock_south_repaired')) {
-            this.loadMap('ow_E4', { tileX: e4SouthX, tileY: 13, z: 0, facing: 'right' });
-          } else {
-            this.loadMap('ow_D4', { tileX: d4WestX, tileY: 13, z: 0, facing: 'left' });
-          }
+        if (this.onOpenFerryCallback) {
+          this.onOpenFerryCallback(dockId);
         } else {
-          this.loadMap('ow_D4', { tileX: d4WestX, tileY: 13, z: 0, facing: 'left' });
+          const destinations = getAvailableFerryDestinations(dockId, this.playerState.worldFlags);
+          if (destinations.length > 0) {
+            this.travelToFerryDock(destinations[0].id);
+          }
         }
-        this.pushToast('River Ferry Transit', 'Crossed the curving Terresla River by skiff!', '#38bdf8', 2800);
         break;
       }
 

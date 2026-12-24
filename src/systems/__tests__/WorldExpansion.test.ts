@@ -79,18 +79,21 @@ describe('Terresla World & Economy Expansion (Modules A–H)', () => {
     });
     expect(p.worldFlags).toContain('boat_repaired');
 
-    // Curving river docks in [D4] & [E4] — flush against the river water!
+    // Curving river docks in [D4] & [E4] — flush against BOTH banks of the river water!
     const d4 = createMapById('ow_D4');
     const e4 = createMapById('ow_E4');
     const westDock = (d4.npcs ?? []).find((n) => n.role === 'boat_dock' && n.dockId === 'west');
     const eastDock = (d4.npcs ?? []).find((n) => n.role === 'boat_dock' && n.dockId === 'east');
+    const southWestDock = (e4.npcs ?? []).find((n) => n.role === 'boat_dock' && n.dockId === 'south_west');
     const southDock = (e4.npcs ?? []).find((n) => n.role === 'boat_dock' && n.dockId === 'south');
     expect(westDock).toBeDefined();
     expect(eastDock).toBeDefined();
+    expect(southWestDock).toBeDefined();
     expect(southDock).toBeDefined();
     // Each dock NPC sits directly flush against a water tile
     expect(d4.layers[0][westDock!.tileY][westDock!.tileX + 1].kind).toBe('water');
     expect(d4.layers[0][eastDock!.tileY][eastDock!.tileX - 1].kind).toBe('water');
+    expect(e4.layers[0][southWestDock!.tileY][southWestDock!.tileX + 1].kind).toBe('water');
     expect(e4.layers[0][southDock!.tileY][southDock!.tileX - 1].kind).toBe('water');
 
     // Curving river completely divides East vs West across ALL 6 rows (A4..F4): impassable on foot!

@@ -327,8 +327,8 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
             z: 0,
             facing: 'left',
             dockId: 'east',
-            flagId: 'dock_east_repaired',
-            dialogue: 'East Bank Ferry Pier: Repair with 40% nanites + 1 Meteor to link this landing to the skiff route.',
+            flagId: 'boat_repaired',
+            dialogue: 'East Bank Ferry Pier: Board the river skiff here to travel to any working dock along the Terresla River.',
           },
         );
         zoneLabels.push(
@@ -336,28 +336,58 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
           { text: 'EAST FERRY DOCK', subtext: 'Cross-River Landing', tileX: eastDockX + 1, tileY: 10.6, z: 0 },
         );
       } else if (spec.coord === 'E4') {
-        // Southern River Cove Dock right up against the East Bank water edge!
+        // Southern River Cove Crossing: matching West & East Bank docks right up against the water edges!
+        let westWaterMin = 99;
+        let eastWaterMax = 0;
         for (let y = 12; y <= 15; y++) {
           const rx = getRiverCenterX(spec.row, y);
+          westWaterMin = Math.min(westWaterMin, rx - 2);
+          eastWaterMax = Math.max(eastWaterMax, rx + 2);
           for (let dx = 1; dx <= 3; dx++) {
+            z0[y][rx - 2 - dx] = { kind: 'dock', variant: 0 };
             z0[y][rx + 2 + dx] = { kind: 'dock', variant: 0 };
           }
         }
-        const southDockX = getRiverCenterX(spec.row, 13) + 3;
-        npcs.push({
-          id: 'npc_dock_south',
-          name: 'South Cove Dock',
-          role: 'boat_dock',
-          interactionMode: 'modal',
-          tileX: southDockX,
-          tileY: 13,
-          z: 0,
-          facing: 'left',
-          dockId: 'south',
-          flagId: 'dock_south_repaired',
-          dialogue: 'Collapsed Southern Cove Dock: Supply 40% nanites + 1 Meteor to restore pilings and link to the river ferry.',
-        });
-        zoneLabels.push({ text: 'SOUTH COVE DOCK', subtext: 'Repair Dock (40% Nanites + 1 Meteor)', tileX: southDockX + 1, tileY: 10.6, z: 0 });
+        const southWestDockX = getRiverCenterX(spec.row, 13) - 3;
+        const southEastDockX = getRiverCenterX(spec.row, 13) + 3;
+        // Ensure clean road approaches up to both southern docks
+        fillRect(z0, 1, 12, westWaterMin - 4, 15, () => ({ kind: 'accent', variant: 0 }));
+        fillRect(z0, eastWaterMax + 4, 12, SECTOR_W - 2, 15, () => ({ kind: 'accent', variant: 0 }));
+
+        npcs.push(
+          {
+            id: 'npc_dock_south_west',
+            name: 'South West Dock',
+            role: 'boat_dock',
+            interactionMode: 'modal',
+            tileX: southWestDockX,
+            tileY: 13,
+            z: 0,
+            facing: 'right',
+            dockId: 'south_west',
+            flagId: 'dock_south_repaired',
+            dialogue:
+              'Collapsed Southern Crossing Pier: Supply 40% nanites + 1 Meteor to restore pilings and ferry directly across to South Cove Dock.',
+          },
+          {
+            id: 'npc_dock_south',
+            name: 'South Cove Dock',
+            role: 'boat_dock',
+            interactionMode: 'modal',
+            tileX: southEastDockX,
+            tileY: 13,
+            z: 0,
+            facing: 'left',
+            dockId: 'south',
+            flagId: 'dock_south_repaired',
+            dialogue:
+              'Collapsed Southern Cove Dock: Supply 40% nanites + 1 Meteor to restore pilings and ferry directly across to the West Bank.',
+          },
+        );
+        zoneLabels.push(
+          { text: 'SOUTH WEST DOCK', subtext: 'Cross-River Landing', tileX: southWestDockX - 1, tileY: 10.6, z: 0 },
+          { text: 'SOUTH COVE DOCK', subtext: 'Repair Crossing (40% Nanites + 1 Meteor)', tileX: southEastDockX + 1, tileY: 10.6, z: 0 },
+        );
       }
     } else if (isSniperNest) {
       // PURPOSEFUL BADLANDS SNIPER NEST: Elevated cliffside overlook with asymmetric drop & flanking stairs!

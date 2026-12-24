@@ -176,7 +176,7 @@ export interface NpcSpawn {
   /** Optional persistent flag ID for repairs, escaped grazers, or survey towers. */
   flagId?: string;
   /** Optional dock identifier for the curving Terresla River ferry network. */
-  dockId?: 'west' | 'east' | 'south';
+  dockId?: 'west' | 'east' | 'south' | 'south_west';
   /** Optional rail segment ID for the Locksmouth <-> Cinderstep railroad repair quest. */
   railSegmentId?: 'rail_seg_1' | 'rail_seg_2' | 'rail_seg_3';
   /** Optional kill-count bounty contract offered by this NPC. */

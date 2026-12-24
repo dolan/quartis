@@ -573,9 +573,9 @@ export class HudRenderer {
 
     const hpRatio = Math.max(0, Math.min(1, playerState.stats.hp / playerState.stats.maxHp));
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(cursorX, y + 5, barW, 11);
+    ctx.fillRect(cursorX, y + 4, barW, 11);
     ctx.fillStyle = hpRatio > 0.35 ? '#ef4444' : '#f97316';
-    ctx.fillRect(cursorX, y + 5, Math.round(barW * hpRatio), 11);
+    ctx.fillRect(cursorX, y + 4, Math.round(barW * hpRatio), 11);
 
     ctx.font = 'bold 8.5px ui-monospace, monospace';
     ctx.fillStyle = '#ffffff';
@@ -583,15 +583,21 @@ export class HudRenderer {
     ctx.fillText(
       `${playerState.stats.hp}/${playerState.stats.maxHp}`,
       cursorX + barW / 2,
-      y + 13.5,
+      y + 12.5,
     );
     ctx.textAlign = 'left';
 
+    const naniteRatio = Math.max(0, Math.min(1, playerState.naniteFuel / 100));
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(cursorX, y + 17, barW, 4);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(cursorX, y + 17, Math.round(barW * naniteRatio), 4);
+
     const xpRatio = Math.max(0, Math.min(1, playerState.xp / playerState.xpToNext));
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(cursorX, y + 18, barW, 3);
+    ctx.fillRect(cursorX, y + 22, barW, 2.5);
     ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(cursorX, y + 18, Math.round(barW * xpRatio), 3);
+    ctx.fillRect(cursorX, y + 22, Math.round(barW * xpRatio), 2.5);
 
     cursorX += barW + 8;
 
@@ -625,7 +631,7 @@ export class HudRenderer {
     const x = 10;
     const y = 10;
     const w = 236;
-    const h = 108;
+    const h = 118;
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
     roundRect(ctx, x, y, w, h, 8);
@@ -638,13 +644,15 @@ export class HudRenderer {
     ctx.fillStyle = '#f8fafc';
     ctx.fillText(`LV ${playerState.level}  ${playerState.avatar.toUpperCase()}`, x + 10, y + 20);
 
-    const zColors: Record<Elevation, string> = { 0: '#38bdf8', 1: '#34d399', 2: '#c084fc' };
-    ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
-    roundRect(ctx, x + w - 58, y + 8, 48, 16, 4);
-    ctx.fill();
-    ctx.fillStyle = zColors[playerZ];
-    ctx.font = 'bold 11px ui-monospace, monospace';
-    ctx.fillText(`Z = ${playerZ}`, x + w - 50, y + 20);
+    if (import.meta.env.DEV) {
+      const zColors: Record<Elevation, string> = { 0: '#38bdf8', 1: '#34d399', 2: '#c084fc' };
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
+      roundRect(ctx, x + w - 58, y + 8, 48, 16, 4);
+      ctx.fill();
+      ctx.fillStyle = zColors[playerZ];
+      ctx.font = 'bold 11px ui-monospace, monospace';
+      ctx.fillText(`Z = ${playerZ}`, x + w - 50, y + 20);
+    }
 
     const barX = x + 10;
     const barW = w - 20;
@@ -657,11 +665,25 @@ export class HudRenderer {
     ctx.fillStyle = '#ffffff';
     ctx.fillText(`HP ${playerState.stats.hp}/${playerState.stats.maxHp}`, barX + 5, y + 37);
 
+    const naniteRatio = Math.max(0, Math.min(1, playerState.naniteFuel / 100));
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(barX, y + 42, barW, 10);
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(barX, y + 42, Math.round(barW * naniteRatio), 10);
+    ctx.save();
+    ctx.font = 'bold 8.5px ui-monospace, monospace';
+    ctx.shadowColor = 'rgba(2, 6, 23, 0.92)';
+    ctx.shadowBlur = 2;
+    ctx.shadowOffsetY = 1;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(`NANITES ${Math.round(playerState.naniteFuel)}%`, barX + 5, y + 50);
+    ctx.restore();
+
     const xpRatio = Math.max(0, Math.min(1, playerState.xp / playerState.xpToNext));
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(barX, y + 43, barW, 7);
+    ctx.fillRect(barX, y + 55, barW, 6);
     ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(barX, y + 43, Math.round(barW * xpRatio), 7);
+    ctx.fillRect(barX, y + 55, Math.round(barW * xpRatio), 6);
 
     const atk = getEffectiveAttack(playerState);
     const def = getEffectiveDefense(playerState);
@@ -670,7 +692,7 @@ export class HudRenderer {
     ctx.fillText(
       `ATK ${atk}  DEF ${def}  XP ${playerState.xp}/${playerState.xpToNext}`,
       barX,
-      y + 63,
+      y + 73,
       barW,
     );
 
@@ -688,22 +710,22 @@ export class HudRenderer {
         : activeWpn?.weaponKind === 'particle_beam'
           ? '#38bdf8'
           : '#e2e8f0';
-    ctx.fillText(`WPN: ${wpnName}${wpnSuffix}`, barX, y + 79, barW);
+    ctx.fillText(`WPN: ${wpnName}${wpnSuffix}`, barX, y + 89, barW);
 
     ctx.fillStyle = '#facc15';
-    ctx.fillText(`G:${playerState.gold}`, barX, y + 96);
+    ctx.fillText(`G:${playerState.gold}`, barX, y + 106);
 
     ctx.fillStyle = '#fbbf24';
-    ctx.fillText(`KEY:${keysHeld}`, barX + 48, y + 96);
+    ctx.fillText(`KEY:${keysHeld}`, barX + 48, y + 106);
 
     ctx.fillStyle = '#fb923c';
-    ctx.fillText(`MET:${playerState.rareDrops.meteors}`, barX + 98, y + 96);
+    ctx.fillText(`MET:${playerState.rareDrops.meteors}`, barX + 98, y + 106);
 
     ctx.fillStyle = '#c084fc';
-    ctx.fillText(`ORB:${playerState.rareDrops.astralOrbs}`, barX + 148, y + 96);
+    ctx.fillText(`ORB:${playerState.rareDrops.astralOrbs}`, barX + 148, y + 106);
 
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText(`FOE:${enemiesRemaining}`, barX + 194, y + 96);
+    ctx.fillText(`FOE:${enemiesRemaining}`, barX + 194, y + 106);
   }
 
   private drawInteractPrompt(

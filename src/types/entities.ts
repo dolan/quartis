@@ -126,7 +126,7 @@ export interface NpcEntity {
   villageId?: 'locksmouth' | 'weirs_edge' | 'cinderstep' | 'karstwatch';
   dialogue: string;
   flagId?: string;
-  dockId?: 'west' | 'east' | 'south';
+  dockId?: 'west' | 'east' | 'south' | 'south_west';
   railSegmentId?: 'rail_seg_1' | 'rail_seg_2' | 'rail_seg_3';
   bountyQuest?: BountyQuestDef;
 }

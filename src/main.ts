@@ -1,5 +1,6 @@
 import './style.css';
 import { GameEngine } from './engine/GameEngine.ts';
+import { FerryModal } from './ui/FerryModal.ts';
 import { IntroSequence } from './ui/IntroSequence.ts';
 import { PauseScreen } from './ui/PauseScreen.ts';
 import { ShopModal } from './ui/ShopModal.ts';
@@ -17,6 +18,7 @@ engine.start();
 
 const pauseScreen = new PauseScreen(engine);
 const shopModal = new ShopModal(engine);
+const ferryModal = new FerryModal(engine);
 const titleScreen = new TitleScreen(engine);
 const introSequence = new IntroSequence(engine);
 const victorySequence = new VictorySequence(engine, () => {
@@ -29,6 +31,7 @@ titleScreen.show('main');
 engine.onVictory(() => {
   pauseScreen.close();
   shopModal.close();
+  ferryModal.close();
   victorySequence.start();
 });
 engine.onGamepadStatus(() => {
@@ -39,7 +42,13 @@ engine.onGamepadStatus(() => {
 });
 engine.onOpenShop((payload) => {
   pauseScreen.close();
+  ferryModal.close();
   shopModal.open(payload);
+});
+engine.onOpenFerry((fromDockId) => {
+  pauseScreen.close();
+  shopModal.close();
+  ferryModal.open(fromDockId);
 });
 pauseScreen.onOpenSecondaryDialog((view) => {
   titleScreen.openSecondaryDialog(
@@ -279,6 +288,23 @@ engine.onGamepadUiInput((input) => {
       activateFocusedButton(root, '.title-btn.primary');
     } else if (input.itemPressed) {
       root?.querySelector<HTMLButtonElement>('#title-btn-back')?.click();
+    }
+    return;
+  }
+
+  if (ferryModal.isOpen()) {
+    if (input.navLeft) {
+      ferryModal.moveSelection('left');
+    } else if (input.navRight) {
+      ferryModal.moveSelection('right');
+    } else if (input.navUp) {
+      ferryModal.moveSelection('up');
+    } else if (input.navDown) {
+      ferryModal.moveSelection('down');
+    } else if (input.attackPressed || input.interactPressed) {
+      ferryModal.confirmSelection();
+    } else if (input.itemPressed || input.startPressed || input.backPressed) {
+      ferryModal.close();
     }
     return;
   }
@@ -630,6 +656,35 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
+  if (ferryModal.isOpen()) {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      e.preventDefault();
+      ferryModal.moveSelection('left');
+      return;
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      e.preventDefault();
+      ferryModal.moveSelection('right');
+      return;
+    } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault();
+      ferryModal.moveSelection('up');
+      return;
+    } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+      e.preventDefault();
+      ferryModal.moveSelection('down');
+      return;
+    } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') {
+      e.preventDefault();
+      ferryModal.confirmSelection();
+      return;
+    } else if (e.code === 'Escape') {
+      e.preventDefault();
+      ferryModal.close();
+      return;
+    }
+    return;
+  }
+
   if (shopModal.isOpen()) {
     const root = document.getElementById('shop-screen');
     if (e.code === 'ArrowDown' || e.code === 'KeyS') {
@@ -681,7 +736,7 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (e.code === 'KeyH') {
-    if (!pauseScreen.isOpen() && !shopModal.isOpen()) {
+    if (!pauseScreen.isOpen() && !shopModal.isOpen() && !ferryModal.isOpen()) {
       e.preventDefault();
       engine.quickEatBestFood();
       refreshDrawerStats();
@@ -690,19 +745,25 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     setDrawerOpen(false);
     shopModal.close();
+    ferryModal.close();
     pauseScreen.toggle('inventory');
   } else if (e.code === 'KeyL') {
     e.preventDefault();
     setDrawerOpen(false);
     shopModal.close();
+    ferryModal.close();
     pauseScreen.toggle('archive');
   } else if (e.code === 'KeyM') {
     e.preventDefault();
     setDrawerOpen(false);
     shopModal.close();
+    ferryModal.close();
     pauseScreen.toggle('map');
   } else if (e.code === 'Escape') {
-    if (shopModal.isOpen()) {
+    if (ferryModal.isOpen()) {
+      e.preventDefault();
+      ferryModal.close();
+    } else if (shopModal.isOpen()) {
       e.preventDefault();
       shopModal.close();
     } else if (pauseScreen.isOpen()) {
