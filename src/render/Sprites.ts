@@ -152,6 +152,8 @@ export function drawNpcSprite(
   ctx: CanvasRenderingContext2D,
   npc: NpcEntity,
   timeSec: number,
+  worldFlags: readonly string[] = [],
+  surveyTowersPinged: readonly string[] = [],
 ): void {
   const px = Math.round(npc.x);
   const py = Math.round(npc.y);
@@ -174,9 +176,13 @@ export function drawNpcSprite(
             : npc.role === 'home_bed'
               ? 'furniture_cot'
               : npc.role === 'boat_dock'
-                ? 'prop_skiff_repaired'
+                ? worldFlags.includes('boat_repaired')
+                  ? 'prop_skiff_repaired'
+                  : 'prop_skiff_broken'
                 : npc.role === 'survey_tower'
-                  ? 'prop_survey_tower_on'
+                  ? surveyTowersPinged.includes(npc.flagId ?? npc.id)
+                    ? 'prop_survey_tower_on'
+                    : 'prop_survey_tower_off'
                   : npc.role === 'rail_crew' && !npc.railSegmentId
                     ? 'prop_rail_car'
                     : npc.role === 'relay_console'

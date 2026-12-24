@@ -107,7 +107,7 @@ import type { DungeonLocalState, PlayerState } from '../types/state.ts';
 import type { Direction, Elevation } from '../types/world.ts';
 import { TileMap } from '../world/TileMap.ts';
 import { getSectorAt, getSectorById } from '../world/overworld/OverworldAtlas.ts';
-import { SECTOR_H, SECTOR_W } from '../world/overworld/sectorBuilder.ts';
+import { getRiverCenterX, SECTOR_H, SECTOR_W } from '../world/overworld/sectorBuilder.ts';
 import { createMapById, DEFAULT_START_MAP_ID } from '../world/WorldRegistry.ts';
 
 let nextUiId = 1;
@@ -175,6 +175,7 @@ export class GameEngine {
   private sessionStarted = false;
   private pauseScreenOpen = false;
   private shopScreenOpen = false;
+  private victoryScreenOpen = false;
   private miniBossEngaged = false;
   private bossMusicActive = false;
   private ambientSpawnTimerMs = 0;
@@ -191,6 +192,7 @@ export class GameEngine {
   private spallationBlindAlpha = 0;
   private onMapChangeCallback: ((mapId: string) => void) | null = null;
   private onOpenShopCallback: ((payload: ShopOpenPayload) => void) | null = null;
+  private onVictoryCallback: (() => void) | null = null;
   private onGamepadUiInputCallback: ((input: InputState) => void) | null = null;
   private onGamepadStatusCallback: ((name: string | null) => void) | null = null;
 
@@ -245,6 +247,20 @@ export class GameEngine {
 
   onOpenShop(cb: (payload: ShopOpenPayload) => void): void {
     this.onOpenShopCallback = cb;
+  }
+
+  onVictory(cb: () => void): void {
+    this.onVictoryCallback = cb;
+  }
+
+  setVictoryScreenOpen(open: boolean): void {
+    this.victoryScreenOpen = open;
+    if (open) {
+      this.sfx.setFootstepLoop(null);
+      this.music.playTrack('title');
+    } else if (this.map) {
+      this.music.playForMap(this.map.data.id, this.map.data.theme);
+    }
   }
 
   onGamepadUiInput(cb: (input: InputState) => void): void {
@@ -950,14 +966,14 @@ export class GameEngine {
       inputState.backPressed ||
       inputState.lbPressed ||
       inputState.rbPressed ||
-      ((this.titleScreenOpen || this.pauseScreenOpen || this.shopScreenOpen) &&
+      ((this.titleScreenOpen || this.pauseScreenOpen || this.shopScreenOpen || this.victoryScreenOpen) &&
         (inputState.attackPressed || inputState.itemPressed))
     ) {
       this.onGamepadUiInputCallback?.(inputState);
     }
 
-    // TITLE SCREEN / ZELDA PAUSE SCREEN / SHOP MODAL: freeze entire world simulation cleanly
-    if (this.titleScreenOpen || this.pauseScreenOpen || this.shopScreenOpen) {
+    // TITLE SCREEN / ZELDA PAUSE SCREEN / SHOP MODAL / VICTORY CUTSCENE: freeze entire world simulation cleanly
+    if (this.titleScreenOpen || this.pauseScreenOpen || this.shopScreenOpen || this.victoryScreenOpen) {
       this.sfx.setFootstepLoop(null);
       return;
     }
@@ -1923,24 +1939,21 @@ export class GameEngine {
           openOrStream(npc.name, 'Repair the Ferry Skiff at the West River Dock [D4] first!', '#fb923c');
           break;
         }
-        // Ferry across to the next unlocked dock!
+        // Ferry across to the next unlocked dock (flush against the curving river banks)!
         this.sfx.play('portal_transition');
+        const d4WestX = getRiverCenterX(3, 13) - 4;
+        const d4EastX = getRiverCenterX(3, 13) + 4;
+        const e4SouthX = getRiverCenterX(4, 13) + 4;
         if (npc.dockId === 'west') {
-          const destSouth = this.playerState.worldFlags.includes('dock_south_repaired');
-          if (destSouth && this.map.data.id === 'ow_D4' && !this.playerState.worldFlags.includes('dock_east_repaired')) {
-            this.loadMap('ow_E5', { tileX: 28, tileY: 13, z: 0, facing: 'right' });
-          } else {
-            // Ferry directly across the curving river to the East Bank of [D4]
-            this.loadMap('ow_D4', { tileX: 28, tileY: 13, z: 0, facing: 'right' });
-          }
+          this.loadMap('ow_D4', { tileX: d4EastX, tileY: 13, z: 0, facing: 'right' });
         } else if (npc.dockId === 'east') {
           if (this.playerState.worldFlags.includes('dock_south_repaired')) {
-            this.loadMap('ow_E5', { tileX: 28, tileY: 13, z: 0, facing: 'right' });
+            this.loadMap('ow_E4', { tileX: e4SouthX, tileY: 13, z: 0, facing: 'right' });
           } else {
-            this.loadMap('ow_D4', { tileX: 11, tileY: 13, z: 0, facing: 'left' });
+            this.loadMap('ow_D4', { tileX: d4WestX, tileY: 13, z: 0, facing: 'left' });
           }
         } else {
-          this.loadMap('ow_D4', { tileX: 11, tileY: 13, z: 0, facing: 'left' });
+          this.loadMap('ow_D4', { tileX: d4WestX, tileY: 13, z: 0, facing: 'left' });
         }
         this.pushToast('River Ferry Transit', 'Crossed the curving Terresla River by skiff!', '#38bdf8', 2800);
         break;
@@ -2150,11 +2163,15 @@ export class GameEngine {
       case 'relay_console': {
         if (this.playerState.keyTools.includes('aperture_grade_housing')) {
           this.sfx.play('lattice_relay_ping');
-          openOrStream(
-            'Dead Drop — Primary Lattice Relay',
-            'Aperture-Grade Housing locked. Micro-aperture stabilized through live spallation snow and flux slip.\nTerresla beacon transmitted — current galactic astrometry downloaded. Sealing colony stasis pods for sub-light burn.',
-            '#fde047',
-          );
+          if (this.onVictoryCallback) {
+            this.onVictoryCallback();
+          } else {
+            openOrStream(
+              'Dead Drop — Primary Lattice Relay',
+              'Aperture-Grade Housing locked. Micro-aperture stabilized through live spallation snow and flux slip.\nTerresla beacon transmitted — current galactic astrometry downloaded. Sealing colony stasis pods for sub-light burn.',
+              '#fde047',
+            );
+          }
         } else {
           this.sfx.play('door_locked');
           openOrStream(

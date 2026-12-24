@@ -3,6 +3,7 @@ import { GameEngine } from './engine/GameEngine.ts';
 import { PauseScreen } from './ui/PauseScreen.ts';
 import { ShopModal } from './ui/ShopModal.ts';
 import { TitleScreen } from './ui/TitleScreen.ts';
+import { VictorySequence } from './ui/VictorySequence.ts';
 import { WORLD_MAPS } from './world/WorldRegistry.ts';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement | null;
@@ -16,7 +17,15 @@ engine.start();
 const pauseScreen = new PauseScreen(engine);
 const shopModal = new ShopModal(engine);
 const titleScreen = new TitleScreen(engine);
+const victorySequence = new VictorySequence(engine, () => {
+  titleScreen.show('main');
+});
 titleScreen.show('main');
+engine.onVictory(() => {
+  pauseScreen.close();
+  shopModal.close();
+  victorySequence.start();
+});
 engine.onGamepadStatus(() => {
   syncToolbar();
   if (titleScreen.isOpen()) {
@@ -73,14 +82,28 @@ function getActivePausePanel(): HTMLElement | null {
   return document.getElementById('pause-screen');
 }
 
+function getPauseNavigableControls(): HTMLElement[] {
+  const headerActions = getFocusableControls(
+    document.querySelector<HTMLElement>('#pause-screen .pause-header-actions'),
+  );
+  const panelItems = getFocusableControls(getActivePausePanel());
+  return [...headerActions, ...panelItems];
+}
+
 function movePauseMenuFocus(delta: number): void {
-  const activePanel = getActivePausePanel();
-  const panelItems = getFocusableControls(activePanel);
-  if (panelItems.length > 0) {
-    moveFocusInContainer(activePanel, delta);
-  } else {
-    moveFocusInContainer(document.getElementById('pause-screen'), delta);
-  }
+  const items = getPauseNavigableControls();
+  if (items.length === 0) return;
+  const active = document.activeElement as HTMLElement | null;
+  const curIdx = active ? items.indexOf(active) : -1;
+  const nextIdx =
+    curIdx === -1
+      ? delta > 0
+        ? 0
+        : items.length - 1
+      : (curIdx + delta + items.length) % items.length;
+  const target = items[nextIdx];
+  target.focus();
+  target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 function cyclePauseTab(delta: -1 | 1): void {
@@ -130,6 +153,20 @@ function adjustFocusedRange(deltaSign: -1 | 1): boolean {
 }
 
 engine.onGamepadUiInput((input) => {
+  if (victorySequence.isOpen()) {
+    const root = document.getElementById('victory-screen');
+    if (input.navLeft || input.navUp) {
+      moveFocusInContainer(root, -1);
+    } else if (input.navRight || input.navDown) {
+      moveFocusInContainer(root, 1);
+    } else if (input.attackPressed || input.startPressed) {
+      activateFocusedButton(root, '.victory-btn.primary');
+    } else if (input.itemPressed) {
+      victorySequence.previous();
+    }
+    return;
+  }
+
   if (titleScreen.isOpen()) {
     const root = document.getElementById('title-screen');
     if (input.navDown) {
@@ -171,7 +208,7 @@ engine.onGamepadUiInput((input) => {
     } else if (input.navUp) {
       movePauseMenuFocus(-1);
     } else if (input.attackPressed) {
-      activateFocusedButton(getActivePausePanel() ?? root);
+      activateFocusedButton(root);
     } else if (input.itemPressed || input.startPressed || input.backPressed) {
       pauseScreen.close();
     }
@@ -403,6 +440,21 @@ window.setInterval(refreshDrawerStats, 250);
 
 // Keyboard shortcuts & unified keyboard menu navigation across Title, Shop, and Pause Screens
 window.addEventListener('keydown', (e) => {
+  if (victorySequence.isOpen()) {
+    const root = document.getElementById('victory-screen');
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault();
+      moveFocusInContainer(root, -1);
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD' || e.code === 'ArrowDown' || e.code === 'KeyS') {
+      e.preventDefault();
+      moveFocusInContainer(root, 1);
+    } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') {
+      e.preventDefault();
+      activateFocusedButton(root, '.victory-btn.primary');
+    }
+    return;
+  }
+
   if (titleScreen.isOpen()) {
     const root = document.getElementById('title-screen');
     if (e.code === 'ArrowDown' || e.code === 'KeyS') {
@@ -465,7 +517,7 @@ window.addEventListener('keydown', (e) => {
       return;
     } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') {
       e.preventDefault();
-      activateFocusedButton(getActivePausePanel() ?? document.getElementById('pause-screen'));
+      activateFocusedButton(document.getElementById('pause-screen'));
       return;
     }
   }

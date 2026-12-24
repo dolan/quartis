@@ -51,14 +51,23 @@ const HIGHWAY_SECTORS = new Set<string>([
   'C5', 'C6', 'A5', 'F6', 'A7',
 ]);
 
-const RIVER_CURVE_SECTORS = new Set<string>(['B4', 'C4', 'D4', 'D5', 'E5']);
+const RIVER_CURVE_SECTORS = new Set<string>(['A4', 'B4', 'C4', 'D4', 'E4', 'F4']);
 const RAILROAD_SECTORS = new Set<string>(['B1', 'B2', 'B3', 'B4', 'B5', 'A5']);
+
+/**
+ * Continuous sinuous river centerline across column 4 (Rows A -> F, y = 0..27).
+ * Guarantees seamless continuity across sector boundaries and zero walkable gaps!
+ */
+export function getRiverCenterX(row: number, y: number): number {
+  const globalY = row * SECTOR_H + y;
+  return 19 + Math.round(Math.sin(globalY * 0.085) * 4);
+}
 
 const SURVEY_TOWER_SPECS: Record<string, { id: string; name: string; x: number; y: number; z: 0 | 1 }> = {
   B0: { id: 'tower_nw', name: 'Timberline Survey Mast', x: 10, y: 8, z: 0 },
   A3: { id: 'tower_flank', name: 'Flank Scree Survey Mast', x: 29, y: 7, z: 1 },
   C5: { id: 'tower_wetland', name: 'Sumpwell Weir Survey Mast', x: 29, y: 20, z: 1 },
-  E4: { id: 'tower_badlands', name: 'Convoy Gorge Survey Mast', x: 9, y: 20, z: 1 },
+  E5: { id: 'tower_badlands', name: 'Sinkhole Rim Survey Mast', x: 29, y: 20, z: 1 },
   F2: { id: 'tower_south', name: 'Amber Steppe Survey Mast', x: 30, y: 20, z: 1 },
   F7: { id: 'tower_karst', name: 'Abyssal Karst Survey Mast', x: 29, y: 7, z: 1 },
 };
@@ -71,7 +80,7 @@ const ESCAPED_GRAZER_SPECS: Record<string, { flagId: string; name: string; x: nu
   F2: { flagId: 'grazer_5', name: 'Stray Amber-Back #5', x: 8, y: 7 },
 };
 
-const SNIPER_NEST_SECTORS = new Set<string>(['B3', 'E4', 'F3']);
+const SNIPER_NEST_SECTORS = new Set<string>(['B3', 'E5', 'F3']);
 
 function isProtectedCorridor(x: number, y: number): boolean {
   // Keep border entry aprons and center landmark plaza unobstructed by random scatter
@@ -151,15 +160,20 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
   // 1. Carve seamless 4-tile border crossings to every adjacent sector on the 8x6 grid.
   // Only paint paved stone roads on the canonical Colonial Freight Spine (HIGHWAY_SECTORS);
   // off-highway sectors remain wild natural terrain!
+  // On River-Divide sectors (col 4: A4..F4), N/S crossings sit on the West Bank (x = 7..10)
+  // so the curving river flows unbroken from y = 0..27 with ZERO walkable land-bridge around it!
   const isHighway = HIGHWAY_SECTORS.has(spec.coord);
+  const isRiverCol = RIVER_CURVE_SECTORS.has(spec.coord);
+  const nsStartX = isRiverCol ? 7 : 18;
+  const nsTargetX = isRiverCol ? 8 : 19;
   const northNeighbor = getSectorAt(spec.col, spec.row - 1);
   const southNeighbor = getSectorAt(spec.col, spec.row + 1);
   const westNeighbor = getSectorAt(spec.col - 1, spec.row);
   const eastNeighbor = getSectorAt(spec.col + 1, spec.row);
 
   if (northNeighbor) {
-    const b = carveBorderCrossing(z0, 'up', 18, 4, SECTOR_W, SECTOR_H);
-    if (isHighway && HIGHWAY_SECTORS.has(northNeighbor.coord)) {
+    const b = carveBorderCrossing(z0, 'up', nsStartX, 4, SECTOR_W, SECTOR_H);
+    if (isHighway && HIGHWAY_SECTORS.has(northNeighbor.coord) && !isRiverCol) {
       fillRect(z0, 18, 1, 21, 14, () => ({ kind: 'accent', variant: 0 }));
     }
     portals.push({
@@ -167,7 +181,7 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
       ...b,
       z: 0,
       targetMapId: northNeighbor.id,
-      targetTileX: 19,
+      targetTileX: nsTargetX,
       targetTileY: SECTOR_H - 3,
       targetZ: 0,
       targetFacing: 'up',
@@ -177,8 +191,8 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
     });
   }
   if (southNeighbor) {
-    const b = carveBorderCrossing(z0, 'down', 18, 4, SECTOR_W, SECTOR_H);
-    if (isHighway && HIGHWAY_SECTORS.has(southNeighbor.coord)) {
+    const b = carveBorderCrossing(z0, 'down', nsStartX, 4, SECTOR_W, SECTOR_H);
+    if (isHighway && HIGHWAY_SECTORS.has(southNeighbor.coord) && !isRiverCol) {
       fillRect(z0, 18, 13, 21, SECTOR_H - 2, () => ({ kind: 'accent', variant: 0 }));
     }
     portals.push({
@@ -186,7 +200,7 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
       ...b,
       z: 0,
       targetMapId: southNeighbor.id,
-      targetTileX: 19,
+      targetTileX: nsTargetX,
       targetTileY: 2,
       targetZ: 0,
       targetFacing: 'down',
@@ -198,7 +212,7 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
   if (westNeighbor) {
     const b = carveBorderCrossing(z0, 'left', 12, 4, SECTOR_W, SECTOR_H);
     if (isHighway && HIGHWAY_SECTORS.has(westNeighbor.coord)) {
-      fillRect(z0, 1, 12, 20, 15, () => ({ kind: 'accent', variant: 0 }));
+      fillRect(z0, 1, 12, isRiverCol ? 11 : 20, 15, () => ({ kind: 'accent', variant: 0 }));
     }
     portals.push({
       id: `${spec.id}_to_${westNeighbor.id}`,
@@ -217,7 +231,7 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
   if (eastNeighbor) {
     const b = carveBorderCrossing(z0, 'right', 12, 4, SECTOR_W, SECTOR_H);
     if (isHighway && HIGHWAY_SECTORS.has(eastNeighbor.coord)) {
-      fillRect(z0, 19, 12, SECTOR_W - 2, 15, () => ({ kind: 'accent', variant: 0 }));
+      fillRect(z0, isRiverCol ? 28 : 19, 12, SECTOR_W - 2, 15, () => ({ kind: 'accent', variant: 0 }));
     }
     portals.push({
       id: `${spec.id}_to_${eastNeighbor.id}`,
@@ -256,45 +270,59 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
       chestSpawns.push({ id: 'chest_bolide_scar', tileX: 5, tileY: 22, z: 0, reward: { kind: 'meteor', amount: 3 } });
       zoneLabels.push({ text: 'THE BOLIDE SCAR', subtext: 'High-Yield Meteor Basin (42% Drop • Apex Danger)', tileX: 19.5, tileY: 3.5, z: 0 });
     } else if (RIVER_CURVE_SECTORS.has(spec.coord)) {
-      // CURVING TERRESLA RIVER: Sinuous waterway bisecting eastern & western Terresla
-      for (let y = 2; y <= SECTOR_H - 3; y++) {
-        const curveOffset = Math.round(Math.sin((y / SECTOR_H) * Math.PI * 1.4 + spec.row) * 4);
-        const rx = 18 + curveOffset;
+      // CURVING TERRESLA RIVER: Unbroken impassable waterway from A4 (y=0) all the way to F4 (y=27)!
+      // Players CANNOT walk around or across it on foot—must repair the Ferry Skiff at [D4]!
+      for (let y = 0; y < SECTOR_H; y++) {
+        const rx = getRiverCenterX(spec.row, y);
         for (let dx = -2; dx <= 2; dx++) {
           const tx = rx + dx;
-          if (tx >= 5 && tx <= SECTOR_W - 6) {
+          if (tx >= 12 && tx <= SECTOR_W - 7) {
             z0[y][tx] = { kind: 'water' };
           }
         }
       }
-      // Keep north/south border entry pockets walkable
-      fillRect(z0, 17, 1, 22, 3, () => ({ kind: 'ground', variant: 1 }));
-      fillRect(z0, 17, SECTOR_H - 4, 22, SECTOR_H - 2, () => ({ kind: 'ground', variant: 1 }));
 
       if (spec.coord === 'D4') {
-        // West Bank Dock (Boat Repair Quest) + East Bank Dock across the curving river!
-        fillRect(z0, 10, 12, 14, 15, () => ({ kind: 'dock', variant: 0 }));
-        fillRect(z0, 25, 12, 29, 15, () => ({ kind: 'dock', variant: 0 }));
+        // Place West & East Ferry Docks RIGHT UP AGAINST the curving river water edges!
+        let westWaterMin = 99;
+        let eastWaterMax = 0;
+        for (let y = 12; y <= 15; y++) {
+          const rx = getRiverCenterX(spec.row, y);
+          westWaterMin = Math.min(westWaterMin, rx - 2);
+          eastWaterMax = Math.max(eastWaterMax, rx + 2);
+          // Flush dock planks directly touching water on each row!
+          for (let dx = 1; dx <= 3; dx++) {
+            z0[y][rx - 2 - dx] = { kind: 'dock', variant: 0 };
+            z0[y][rx + 2 + dx] = { kind: 'dock', variant: 0 };
+          }
+        }
+        const westDockX = getRiverCenterX(spec.row, 13) - 3;
+        const eastDockX = getRiverCenterX(spec.row, 13) + 3;
+        // Ensure clean ground approaches up to both docks
+        fillRect(z0, 1, 12, westWaterMin - 4, 15, () => ({ kind: 'accent', variant: 0 }));
+        fillRect(z0, eastWaterMax + 4, 12, SECTOR_W - 2, 15, () => ({ kind: 'accent', variant: 0 }));
+
         npcs.push(
           {
             id: 'npc_dock_west',
             name: 'West River Dock (Ferry Skiff)',
             role: 'boat_dock',
             interactionMode: 'modal',
-            tileX: 13,
+            tileX: westDockX,
             tileY: 13,
             z: 0,
             facing: 'right',
             dockId: 'west',
             flagId: 'boat_repaired',
-            dialogue: 'Boatwright Callum: The curving river cuts straight through the eastern flats. Patch my skiff hull with 60% nanites and 1 Astral Orb and I\'ll ferry you between every repaired dock forever!',
+            dialogue:
+              'Boatwright Callum: This curving river runs unbroken from the northern cliffs to the southern sea—no way across on foot. Patch my skiff hull with 60% nanites and 1 Astral Orb and I\'ll ferry you across forever!',
           },
           {
             id: 'npc_dock_east',
             name: 'East River Dock',
             role: 'boat_dock',
             interactionMode: 'modal',
-            tileX: 26,
+            tileX: eastDockX,
             tileY: 13,
             z: 0,
             facing: 'left',
@@ -304,18 +332,24 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
           },
         );
         zoneLabels.push(
-          { text: 'WEST FERRY DOCK', subtext: 'Repair Skiff (60% Nanites + 1 Orb)', tileX: 12, tileY: 10.6, z: 0 },
-          { text: 'EAST FERRY DOCK', subtext: 'Cross-River Landing', tileX: 27, tileY: 10.6, z: 0 },
+          { text: 'WEST FERRY DOCK', subtext: 'Repair Skiff (60% Nanites + 1 Orb)', tileX: westDockX - 1, tileY: 10.6, z: 0 },
+          { text: 'EAST FERRY DOCK', subtext: 'Cross-River Landing', tileX: eastDockX + 1, tileY: 10.6, z: 0 },
         );
-      } else if (spec.coord === 'E5') {
-        // Southern River Cove Dock (Repairable Dock Quest)
-        fillRect(z0, 25, 12, 29, 15, () => ({ kind: 'dock', variant: 0 }));
+      } else if (spec.coord === 'E4') {
+        // Southern River Cove Dock right up against the East Bank water edge!
+        for (let y = 12; y <= 15; y++) {
+          const rx = getRiverCenterX(spec.row, y);
+          for (let dx = 1; dx <= 3; dx++) {
+            z0[y][rx + 2 + dx] = { kind: 'dock', variant: 0 };
+          }
+        }
+        const southDockX = getRiverCenterX(spec.row, 13) + 3;
         npcs.push({
           id: 'npc_dock_south',
           name: 'South Cove Dock',
           role: 'boat_dock',
           interactionMode: 'modal',
-          tileX: 26,
+          tileX: southDockX,
           tileY: 13,
           z: 0,
           facing: 'left',
@@ -323,7 +357,7 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
           flagId: 'dock_south_repaired',
           dialogue: 'Collapsed Southern Cove Dock: Supply 40% nanites + 1 Meteor to restore pilings and link to the river ferry.',
         });
-        zoneLabels.push({ text: 'SOUTH COVE DOCK', subtext: 'Repair Dock (40% Nanites + 1 Meteor)', tileX: 27, tileY: 10.6, z: 0 });
+        zoneLabels.push({ text: 'SOUTH COVE DOCK', subtext: 'Repair Dock (40% Nanites + 1 Meteor)', tileX: southDockX + 1, tileY: 10.6, z: 0 });
       }
     } else if (isSniperNest) {
       // PURPOSEFUL BADLANDS SNIPER NEST: Elevated cliffside overlook with asymmetric drop & flanking stairs!
@@ -527,13 +561,25 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
   // 3B. STRATOA-TO-VOLCANO FOOTHILLS COLONIAL RAILROAD ([B1] -> [B2] -> [B3] -> [B4] -> [B5] -> [A5])
   if (RAILROAD_SECTORS.has(spec.coord)) {
     const railY = spec.coord === 'A5' ? 23 : 4;
+    // Clear any stray forest trees/canopies along the railroad right-of-way so repaired tracks are completely clear!
     for (let x = 2; x <= SECTOR_W - 3; x++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const ty = railY + dy;
+        if (ty < 1 || ty >= SECTOR_H - 1) continue;
+        if (z0[ty][x].kind === 'tree_trunk' || z0[ty][x].kind === 'flora' || z0[ty][x].kind === 'bush_hedge') {
+          z0[ty][x] = { kind: 'ground', variant: 0 };
+        }
+        if (z1[ty][x].kind === 'canopy') {
+          z1[ty][x] = { kind: 'empty' };
+        }
+      }
+      // On [B4], keep the curving river water impassable (never pave walkable track over water!)
       if (z0[railY][x].kind === 'ground' || z0[railY][x].kind === 'accent') {
-        const isBrokenTile =
-          (spec.coord === 'B2' && x >= 17 && x <= 22) ||
-          (spec.coord === 'B4' && x >= 17 && x <= 22) ||
-          (spec.coord === 'B5' && x >= 17 && x <= 22);
-        z0[railY][x] = { kind: 'rail_track', variant: isBrokenTile ? 1 : 0 };
+        let variant = 0;
+        if (spec.coord === 'B2' && x >= 17 && x <= 22) variant = 1; // rail_seg_1
+        else if (spec.coord === 'B4' && x >= 6 && x <= 11) variant = 2; // rail_seg_2 (West Bank approach)
+        else if (spec.coord === 'B5' && x >= 17 && x <= 22) variant = 3; // rail_seg_3
+        z0[railY][x] = { kind: 'rail_track', variant };
       }
     }
     if (spec.coord === 'B1') {
@@ -564,18 +610,19 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
     } else if (spec.coord === 'B2' || spec.coord === 'B4' || spec.coord === 'B5') {
       const segId =
         spec.coord === 'B2' ? 'rail_seg_1' : spec.coord === 'B4' ? 'rail_seg_2' : 'rail_seg_3';
+      const foremanX = spec.coord === 'B4' ? 12 : 16;
       npcs.push({
         id: `npc_${segId}`,
         name: `Rail Foreman (${spec.coord})`,
         role: 'rail_crew',
         interactionMode: 'modal',
-        tileX: 16,
+        tileX: foremanX,
         tileY: 5,
         z: 0,
         facing: 'right',
         railSegmentId: segId,
         flagId: segId,
-        dialogue: `Rail Crew Foreman: Track bed's buckled here in [${spec.coord}]. Bring 1 Astral Orb + 30% nanites to weld this segment back online.`,
+        dialogue: `Rail Crew Foreman: Track bed's buckled and overgrown here in [${spec.coord}]. Bring 1 Astral Orb + 30% nanites to clear and weld this segment back online.`,
       });
     }
   }
@@ -619,7 +666,7 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
   }
 
   // Ensure safe default playerSpawn inside this sector
-  const spawnX = spec.coord === 'D4' || spec.coord === 'C4' || spec.coord === 'B4' || spec.coord === 'D5' || spec.coord === 'E5' ? 8 : 19;
+  const spawnX = RIVER_CURVE_SECTORS.has(spec.coord) ? 8 : 19;
   const spawnY = spec.landmark === 'village_charterdown' ? 16 : 14;
   if (z0[spawnY][spawnX].kind !== 'ground' && z0[spawnY][spawnX].kind !== 'accent') {
     z0[spawnY][spawnX] = { kind: 'ground', variant: 0 };
@@ -662,6 +709,8 @@ function applyBiomeScatter(
         const tx = 3 + Math.floor(rng() * (SECTOR_W - 6));
         const ty = 4 + Math.floor(rng() * (SECTOR_H - 7));
         if (isProtectedCorridor(tx, ty)) continue;
+        // Keep railroad corridor clear of permanent canopy trees!
+        if (RAILROAD_SECTORS.has(spec.coord) && ty >= 2 && ty <= 7) continue;
         if (z0[ty][tx].kind !== 'ground') continue;
         placeCanopyTree(z0, z1, tx, ty, i % 3);
       }

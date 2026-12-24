@@ -9,6 +9,7 @@ import {
   tryWorldRepair,
 } from '../Progression.ts';
 import { createMapById, WORLD_MAPS } from '../../world/WorldRegistry.ts';
+import { TileMap } from '../../world/TileMap.ts';
 
 describe('Terresla World & Economy Expansion (Modules A–H)', () => {
   it('rebalances global drop rates and configures high-yield Meteor drops in The Bolide Scar [A0]', () => {
@@ -78,17 +79,55 @@ describe('Terresla World & Economy Expansion (Modules A–H)', () => {
     });
     expect(p.worldFlags).toContain('boat_repaired');
 
-    // Curving river docks in [D4] & [E5]
-    expect((createMapById('ow_D4').npcs ?? []).some((n) => n.role === 'boat_dock' && n.dockId === 'west')).toBe(true);
-    expect((createMapById('ow_D4').npcs ?? []).some((n) => n.role === 'boat_dock' && n.dockId === 'east')).toBe(true);
-    expect((createMapById('ow_E5').npcs ?? []).some((n) => n.role === 'boat_dock' && n.dockId === 'south')).toBe(true);
+    // Curving river docks in [D4] & [E4] — flush against the river water!
+    const d4 = createMapById('ow_D4');
+    const e4 = createMapById('ow_E4');
+    const westDock = (d4.npcs ?? []).find((n) => n.role === 'boat_dock' && n.dockId === 'west');
+    const eastDock = (d4.npcs ?? []).find((n) => n.role === 'boat_dock' && n.dockId === 'east');
+    const southDock = (e4.npcs ?? []).find((n) => n.role === 'boat_dock' && n.dockId === 'south');
+    expect(westDock).toBeDefined();
+    expect(eastDock).toBeDefined();
+    expect(southDock).toBeDefined();
+    // Each dock NPC sits directly flush against a water tile
+    expect(d4.layers[0][westDock!.tileY][westDock!.tileX + 1].kind).toBe('water');
+    expect(d4.layers[0][eastDock!.tileY][eastDock!.tileX - 1].kind).toBe('water');
+    expect(e4.layers[0][southDock!.tileY][southDock!.tileX - 1].kind).toBe('water');
 
-    // Railroad depots & 3 repairable segments
+    // Curving river completely divides East vs West across ALL 6 rows (A4..F4): impassable on foot!
+    for (const sectorId of ['ow_A4', 'ow_B4', 'ow_C4', 'ow_D4', 'ow_E4', 'ow_F4']) {
+      const def = createMapById(sectorId);
+      const tm = new TileMap(def);
+      const seen = new Set<string>(['2,13']);
+      const q: Array<[number, number]> = [[2, 13]];
+      while (q.length > 0) {
+        const [x, y] = q.shift()!;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (!tm.isTileWalkableAtZ(nx, ny, 0, {})) continue;
+          const key = `${nx},${ny}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            q.push([nx, ny]);
+          }
+        }
+      }
+      expect(seen.has('37,13'), `${sectorId} river must block foot crossing from west to east`).toBe(false);
+    }
+
+    // Railroad depots & 3 repairable segments, with zero permanent trees on the track bed
     expect((createMapById('ow_B1').npcs ?? []).some((n) => n.role === 'rail_crew')).toBe(true);
     expect((createMapById('ow_A5').npcs ?? []).some((n) => n.role === 'rail_crew')).toBe(true);
     expect((createMapById('ow_B2').npcs ?? []).some((n) => n.railSegmentId === 'rail_seg_1')).toBe(true);
     expect((createMapById('ow_B4').npcs ?? []).some((n) => n.railSegmentId === 'rail_seg_2')).toBe(true);
     expect((createMapById('ow_B5').npcs ?? []).some((n) => n.railSegmentId === 'rail_seg_3')).toBe(true);
+    for (const railId of ['ow_B1', 'ow_B2', 'ow_B3', 'ow_B4', 'ow_B5']) {
+      const def = createMapById(railId);
+      for (let x = 2; x <= 37; x++) {
+        expect(def.layers[0][4][x].kind).not.toBe('tree_trunk');
+        expect(def.layers[1][4][x].kind).not.toBe('canopy');
+      }
+    }
 
     // 6 Colonial Survey Towers + full sector reveal helper
     let towerCount = 0;
@@ -105,7 +144,7 @@ describe('Terresla World & Economy Expansion (Modules A–H)', () => {
 
     // Breadbasket Grazer Farm + Sniper Nest flying Magneto-Skimmers + Raised Main Bosses
     expect((createMapById('ow_E1').npcs ?? []).some((n) => n.role === 'grazer_animal')).toBe(true);
-    expect(createMapById('ow_E4').enemySpawns.some((e) => e.isFlying && e.archetype === 'magneto_skimmer')).toBe(true);
+    expect(createMapById('ow_E5').enemySpawns.some((e) => e.isFlying && e.archetype === 'magneto_skimmer')).toBe(true);
     expect(createMapById('dead_drop').enemySpawns.find((e) => e.id === 'dd_boss_warlord')?.isMainBoss).toBe(true);
     expect(createMapById('dead_drop').enemySpawns.find((e) => e.id === 'dd_boss_warlord')?.hp).toBeGreaterThanOrEqual(250);
   });

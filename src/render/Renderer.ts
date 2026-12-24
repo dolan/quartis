@@ -524,6 +524,7 @@ export class Renderer {
           map,
           dungeonState,
           state.playerState.keyTools,
+          state.playerState.worldFlags,
           timeSec,
         );
       }
@@ -659,6 +660,7 @@ export class Renderer {
     map: TileMap,
     dungeonState: DungeonLocalState,
     playerKeyTools: readonly string[],
+    playerWorldFlags: readonly string[],
     timeSec: number,
   ): void {
     const drawBaseGround = () => {
@@ -728,14 +730,24 @@ export class Renderer {
       }
 
       case 'rail_track': {
-        const railImg = getTerrainTile(cell.variant === 1 ? 'rail_track_broken' : 'rail_track_h');
+        const segNum = cell.variant ?? 0;
+        const isBroken =
+          segNum >= 1 && segNum <= 3 && !playerWorldFlags.includes(`rail_seg_${segNum}`);
+        const railImg = getTerrainTile(isBroken ? 'rail_track_broken' : 'rail_track_h');
         if (railImg) {
           ctx.drawImage(railImg, px, py, TILE_SIZE, TILE_SIZE);
         } else {
           drawBaseGround();
-          ctx.fillStyle = cell.variant === 1 ? '#b45309' : '#94a3b8';
+          ctx.fillStyle = isBroken ? '#b45309' : '#94a3b8';
           ctx.fillRect(px, py + 8, TILE_SIZE, 3);
           ctx.fillRect(px, py + 21, TILE_SIZE, 3);
+        }
+        // Overgrown scrub/fallen brush on broken rail segments — vanishes the moment the segment is repaired!
+        if (isBroken && (tx + ty) % 2 === 0) {
+          const brushImg = getPropSprite((tx % 3 === 0) ? 'flora_russet' : 'flora_olive');
+          if (brushImg) {
+            ctx.drawImage(brushImg, px + 2, py + 1, 28, 28);
+          }
         }
         break;
       }
@@ -1557,7 +1569,14 @@ export class Renderer {
       if (npc.z !== z) continue;
       drawables.push({
         y: npc.y,
-        draw: (c) => drawNpcSprite(c, npc, state.timeSec),
+        draw: (c) =>
+          drawNpcSprite(
+            c,
+            npc,
+            state.timeSec,
+            state.playerState.worldFlags,
+            state.playerState.surveyTowersPinged,
+          ),
       });
     }
 
