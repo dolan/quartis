@@ -140,7 +140,7 @@ export function createAllInteriorMaps(): MapDefinition[] {
 
     buildInterior({
       id: 'int_vance_office',
-      name: "Chief Vance's Drydock Office",
+      name: "Chief Varen's Drydock Office",
       subtitle: 'Charterdown Stasis-Hull Operations',
       exitMapId: 'village_charterdown',
       exitTileX: 16,
@@ -153,7 +153,7 @@ export function createAllInteriorMaps(): MapDefinition[] {
       npcs: [
         {
           id: 'int_vance_npc',
-          name: 'Drydock Chief Vance',
+          name: 'Drydock Chief Varen',
           role: 'npc',
           interactionMode: 'modal',
           tileX: 8,
@@ -161,7 +161,7 @@ export function createAllInteriorMaps(): MapDefinition[] {
           z: 0,
           facing: 'down',
           dialogue:
-            'Chief Vance: Our stasis hull is sealed, but launching without a live Lattice astrometry sync is flying blind. We need High-Purity Quartis from the deep karst and an Aperture-Grade Housing at Dead Drop [A7]. Start Northwest at Locksmouth [B1].',
+            'Chief Varen: Our stasis hull is sealed, but launching without a live Lattice astrometry sync is flying blind. We need High-Purity Quartis from the deep karst and an Aperture-Grade Housing at Dead Drop [A7]. Start Northwest at Locksmouth [B1].',
         },
       ],
       readables: [

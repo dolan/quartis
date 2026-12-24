@@ -2057,7 +2057,7 @@ export class GameEngine {
         );
         openOrStream(
           `${npc.name} — Beacon Online!`,
-          `Telemetry uploaded (${count}/6 towers). Revealed all 3×3 surrounding sectors on your World Map [M].\nVance Bounty: +80 G${orbBonus > 0 ? ' + 1× Astral Orb' : ''}.`,
+          `Telemetry uploaded (${count}/6 towers). Revealed all 3×3 surrounding sectors on your World Map [M].\nVaren Bounty: +80 G${orbBonus > 0 ? ' + 1× Astral Orb' : ''}.`,
           '#38bdf8',
         );
         break;

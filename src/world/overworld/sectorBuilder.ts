@@ -466,7 +466,7 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
         z: towerSpec.z,
         facing: 'down',
         flagId: towerSpec.id,
-        dialogue: `${towerSpec.name}: Ping beacon to map surrounding 3×3 Terresla sectors and claim Chief Vance's Survey Bounty.`,
+        dialogue: `${towerSpec.name}: Ping beacon to map surrounding 3×3 Terresla sectors and claim Chief Varen's Survey Bounty.`,
       });
       zoneLabels.push({
         text: 'SURVEY TOWER',

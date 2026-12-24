@@ -43,6 +43,7 @@ export class TitleScreen {
   private feedback: { text: string; tone: 'ok' | 'warn' } | null = null;
   private secondaryReturnCallback: (() => void) | null = null;
   private secondaryLoadedCallback: (() => void) | null = null;
+  private newGameCallback: (() => void) | null = null;
 
   constructor(engine: GameEngine) {
     this.engine = engine;
@@ -55,6 +56,10 @@ export class TitleScreen {
         this.closeSecondaryDialog();
       }
     });
+  }
+
+  onNewGameStarted(cb: () => void): void {
+    this.newGameCallback = cb;
   }
 
   isOpen(): boolean {
@@ -380,6 +385,7 @@ export class TitleScreen {
       const avatar = this.engine.getAvatar();
       this.engine.startNewGame(avatar);
       this.hide();
+      this.newGameCallback?.();
     });
 
     this.rootEl.querySelector('#title-btn-saves')?.addEventListener('click', () => {

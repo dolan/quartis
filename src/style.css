@@ -243,7 +243,8 @@ body,
   overflow-y: auto;
 }
 
-/* SNES-Style Anime Freeze-Frame Victory Cutscene */
+/* SNES-Style Anime Freeze-Frame Cutscenes (Intro & Victory) */
+#intro-screen,
 #victory-screen {
   position: fixed;
   inset: 0;
@@ -256,6 +257,7 @@ body,
     max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
 
+#intro-screen[hidden],
 #victory-screen[hidden] {
   display: none;
 }

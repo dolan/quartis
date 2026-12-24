@@ -71,7 +71,7 @@ export const EN_LOCALE: LocaleDictionary = {
       subtitle: 'Tucked under a loose deck plate in Your Quarters',
       pages: [
         'Shift 14. Forty-two years in the cold box and my hands still shake on the throttle. Thirty thousand names on my manifest. Every time the ship woke me up, the liners felt tighter—less room for error.',
-        'Vance told me to wait. Said the window was too thin, said we should drift another ten years dark before trying the handshake. I signed the override anyway. I was tired of waiting.',
+        'Varen told me to wait. Said the window was too thin, said we should drift another ten years dark before trying the handshake. I signed the override anyway. I was tired of waiting.',
         'The floor hummed before the alarm even chirped. Something pulled sideways, the main bar welded shut, and our last clean wafer shattered into blinding white snow—two seconds before the numbers finished.',
         'Nobody in Charterdown forgets a name. Too many old eyes still awake under this orange sun. If you ever find clean crystal down in the deep dark... carry it up to the silent dish on the ridge. Finish what I broke. — Dad',
       ],

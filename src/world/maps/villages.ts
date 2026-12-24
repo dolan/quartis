@@ -14,7 +14,7 @@ import {
 
 /**
  * Dedicated Dragon-Warrior-style safe Village Map: CHARTERDOWN (32 x 24).
- * Entered from Overworld [D2]. Contains 3 enterable buildings (Your House, Vance's Office, Clinic).
+ * Entered from Overworld [D2]. Contains 3 enterable buildings (Your House, Varen's Office, Clinic).
  */
 export function createCharterdownVillageMap(): MapDefinition {
   const W = 32;
@@ -36,7 +36,7 @@ export function createCharterdownVillageMap(): MapDefinition {
 
   // Building 1 (West): Protagonist's Quarters ("Your House")
   const house = placeBuilding(z0, 4, 6, 5, 4, 2, 0);
-  // Building 2 (North-Center): Drydock Chief Vance's Operations Office
+  // Building 2 (North-Center): Drydock Chief Varen's Operations Office
   const office = placeBuilding(z0, 13, 3, 6, 4, 3, 2);
   // Building 3 (East): Charterdown Longevity Clinic
   const clinic = placeBuilding(z0, 23, 6, 5, 4, 2, 3);
@@ -91,7 +91,7 @@ export function createCharterdownVillageMap(): MapDefinition {
         targetTileY: 11,
         targetZ: 0,
         targetFacing: 'up',
-        label: "Enter Chief Vance's Drydock Office",
+        label: "Enter Chief Varen's Drydock Office",
       },
       {
         id: 'enter_longevity_clinic',
@@ -208,7 +208,7 @@ export function createCharterdownVillageMap(): MapDefinition {
     chestSpawns: [],
     zoneLabels: [
       { text: 'YOUR QUARTERS', tileX: 6.5, tileY: 5.2, z: 0 },
-      { text: "VANCE'S DRYDOCK", tileX: 16, tileY: 2.2, z: 0 },
+      { text: "VAREN'S DRYDOCK", tileX: 16, tileY: 2.2, z: 0 },
       { text: 'LONGEVITY CLINIC', tileX: 25.5, tileY: 5.2, z: 0 },
     ],
   };

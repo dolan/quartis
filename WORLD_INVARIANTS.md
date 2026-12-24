@@ -121,7 +121,7 @@ Every staging village must include three standard utility stations: **(1) Nanite
 | :--- | :--- | :--- | :--- |
 | `lore_fathers_diary` | `diary` (4 pages) | Your Quarters (`int_player_quarters`) | Father's guilt-stricken final watch log detailing the Captain's Mistake (hysteresis creep, blind sync override, eddy-hotspot quench, flux slip, spallation snow) and apology to the protagonist. |
 | `lore_terresla_geology` | `book` (3 pages) | Outlier "The Blind" (`int_the_blind_cottage`) | K2V orange dwarf biosphere, cooling-Mars hotspot geology, intact ancient tubes/karst, and the stripped-Imperial-Stock mystery. |
-| `lore_goldsmith_primer` | `book` (2 pages) | Vance's Drydock Office (`int_vance_office`) | Micro-aperture Lattice comms vs. decades-long sub-light transit, Goldsmith banking notes, and the Relay Freight Chain. |
+| `lore_goldsmith_primer` | `book` (2 pages) | Varen's Drydock Office (`int_vance_office`) | Micro-aperture Lattice comms vs. decades-long sub-light transit, Goldsmith banking notes, and the Relay Freight Chain. |
 | `lore_charter_compact` | `book` (2 pages) | Longevity Clinic (`int_longevity_clinic`) | 5-generation longevity society, Pod/Scrubber birth allocations, and 5–20 year fixed-term Marriage Charters. |
 | `lore_stratoa_quench` | `note` (3 pages) | Stratoa Entry Tube (`stratoa`) | Paramagnetic tailings sabotage, Eddy-Hotspot Quench survival via cool annealed pallets, and grounding secondary busbars. |
 | `lore_aquatis_rig_log` | `log` (2 pages) | Jin's & Reyes's (`int_weirs_tavern`) | Wet high-gradient dielectric arcing, dry-mounted catwalks, and tethered flux-slip decoys luring EM-sensitive basin beasts. |

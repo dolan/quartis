@@ -1,5 +1,6 @@
 import './style.css';
 import { GameEngine } from './engine/GameEngine.ts';
+import { IntroSequence } from './ui/IntroSequence.ts';
 import { PauseScreen } from './ui/PauseScreen.ts';
 import { ShopModal } from './ui/ShopModal.ts';
 import { TitleScreen } from './ui/TitleScreen.ts';
@@ -17,8 +18,12 @@ engine.start();
 const pauseScreen = new PauseScreen(engine);
 const shopModal = new ShopModal(engine);
 const titleScreen = new TitleScreen(engine);
+const introSequence = new IntroSequence(engine);
 const victorySequence = new VictorySequence(engine, () => {
   titleScreen.show('main');
+});
+titleScreen.onNewGameStarted(() => {
+  introSequence.start();
 });
 titleScreen.show('main');
 engine.onVictory(() => {
@@ -234,6 +239,20 @@ function adjustFocusedRange(deltaSign: -1 | 1): boolean {
 }
 
 engine.onGamepadUiInput((input) => {
+  if (introSequence.isOpen()) {
+    const root = document.getElementById('intro-screen');
+    if (input.navLeft || input.navUp) {
+      moveFocusInContainer(root, -1);
+    } else if (input.navRight || input.navDown) {
+      moveFocusInContainer(root, 1);
+    } else if (input.attackPressed || input.startPressed) {
+      activateFocusedButton(root, '.victory-btn.primary');
+    } else if (input.itemPressed) {
+      introSequence.previous();
+    }
+    return;
+  }
+
   if (victorySequence.isOpen()) {
     const root = document.getElementById('victory-screen');
     if (input.navLeft || input.navUp) {
@@ -363,6 +382,19 @@ if (selectMap) {
     }
     selectMap.appendChild(og);
   }
+  if (IS_DEV_MODE) {
+    const devOg = document.createElement('optgroup');
+    devOg.label = 'Cutscenes (Dev)';
+    const introOpt = document.createElement('option');
+    introOpt.value = '__dev_intro_sequence';
+    introOpt.textContent = '🎬 Intro Sequence (Opening Prologue)';
+    devOg.appendChild(introOpt);
+    const endOpt = document.createElement('option');
+    endOpt.value = '__dev_victory_sequence';
+    endOpt.textContent = '🎬 End Sequence (Victory Cutscene)';
+    devOg.appendChild(endOpt);
+    selectMap.appendChild(devOg);
+  }
   selectMap.value = engine.getCurrentMapId();
 }
 
@@ -467,6 +499,20 @@ canvas.addEventListener('pointerdown', () => {
 
 selectMap?.addEventListener('change', (e) => {
   e.stopPropagation();
+  if (selectMap.value === '__dev_intro_sequence' || selectMap.value === '__dev_victory_sequence') {
+    const isIntro = selectMap.value === '__dev_intro_sequence';
+    pauseScreen.close();
+    shopModal.close();
+    setDrawerOpen(false);
+    selectMap.value = engine.getCurrentMapId();
+    selectMap.blur();
+    if (isIntro) {
+      introSequence.start();
+    } else {
+      victorySequence.start();
+    }
+    return;
+  }
   engine.loadMap(selectMap.value);
   syncToolbar();
   selectMap.blur();
@@ -529,6 +575,24 @@ window.setInterval(refreshDrawerStats, 250);
 
 // Keyboard shortcuts & unified keyboard menu navigation across Title, Shop, and Pause Screens
 window.addEventListener('keydown', (e) => {
+  if (introSequence.isOpen()) {
+    const root = document.getElementById('intro-screen');
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault();
+      moveFocusInContainer(root, -1);
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD' || e.code === 'ArrowDown' || e.code === 'KeyS') {
+      e.preventDefault();
+      moveFocusInContainer(root, 1);
+    } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') {
+      e.preventDefault();
+      activateFocusedButton(root, '.victory-btn.primary');
+    } else if (e.code === 'Escape') {
+      e.preventDefault();
+      introSequence.close();
+    }
+    return;
+  }
+
   if (victorySequence.isOpen()) {
     const root = document.getElementById('victory-screen');
     if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowUp' || e.code === 'KeyW') {
