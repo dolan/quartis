@@ -1026,7 +1026,7 @@ export class GameEngine {
         this.shopScreenOpen ||
         this.ferryScreenOpen ||
         this.victoryScreenOpen) &&
-        (inputState.attackPressed || inputState.itemPressed))
+        (inputState.attackPressed || inputState.itemPressed || inputState.interactPressed))
     ) {
       this.onGamepadUiInputCallback?.(inputState);
     }

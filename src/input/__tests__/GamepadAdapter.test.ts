@@ -1,6 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { GamepadAdapter, type GamepadLike } from '../GamepadAdapter.ts';
-import { parseXbox360Report, parseXboxGipReport } from '../WebUsbXbox360.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  GamepadAdapter,
+  selectActiveBrowserGamepad,
+  type GamepadLike,
+} from '../GamepadAdapter.ts';
+import {
+  parseXbox360Report,
+  parseXboxGipReport,
+  WebUsbXbox360Driver,
+} from '../WebUsbXbox360.ts';
 
 function makeGamepad(overrides: Partial<GamepadLike> = {}): GamepadLike {
   return {
@@ -162,5 +170,141 @@ describe('GamepadAdapter (Microsoft Xbox 360 USB Support)', () => {
     expect(out.startPressed).toBe(true);
     expect(out.rbPressed).toBe(true);
     expect(out.moveX).toBe(1); // D-Pad Right takes priority
+  });
+});
+
+describe('Xbox Controller Connection, Multi-Pad & WebUSB Regression Suite', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('prefers the gamepad receiving live input over an idle/phantom Xbox pad in slot 0', () => {
+    const idlePhantom = {
+      ...makeGamepad({ id: 'Xbox 360 Virtual Pad (Vendor: 045e)' }),
+      index: 0,
+      timestamp: 100,
+    } as unknown as Gamepad;
+
+    const liveButtons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+    liveButtons[0] = { pressed: true, value: 1 }; // Pressing A on slot 1
+    const activeBluetooth = {
+      ...makeGamepad({
+        id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)',
+        buttons: liveButtons,
+      }),
+      index: 1,
+      timestamp: 500,
+    } as unknown as Gamepad;
+
+    vi.stubGlobal('navigator', {
+      getGamepads: () => [idlePhantom, activeBluetooth, null, null],
+    });
+
+    const chosen = selectActiveBrowserGamepad();
+    expect(chosen).toBe(activeBluetooth);
+  });
+
+  it('never masks a working browser Gamepad before WebUSB receives a live report, then switches once packets arrive', async () => {
+    let resolveNextTransfer!: (res: { status: string; data?: DataView }) => void;
+    const transferOutCalls: Uint8Array[] = [];
+    const releaseInterface = vi.fn().mockResolvedValue(undefined);
+    const close = vi.fn().mockResolvedValue(undefined);
+
+    const mockDevice = {
+      vendorId: 0x20d6,
+      productId: 0x2004,
+      productName: 'PowerA Enhanced Wired Controller',
+      opened: false,
+      configuration: {
+        interfaces: [
+          {
+            interfaceNumber: 0,
+            alternates: [
+              {
+                interfaceClass: 0xff,
+                interfaceSubclass: 0x47,
+                interfaceProtocol: 0xd0,
+                endpoints: [
+                  { endpointNumber: 1, direction: 'in' as const, type: 'interrupt' as const },
+                  { endpointNumber: 2, direction: 'out' as const, type: 'interrupt' as const },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      open: vi.fn(async () => {
+        mockDevice.opened = true;
+      }),
+      close,
+      selectConfiguration: vi.fn().mockResolvedValue(undefined),
+      claimInterface: vi.fn().mockResolvedValue(undefined),
+      releaseInterface,
+      transferOut: vi.fn(async (_ep: number, data: BufferSource) => {
+        const bytes = data instanceof Uint8Array ? data : new Uint8Array(data as ArrayBuffer);
+        transferOutCalls.push(new Uint8Array(bytes));
+        return { status: 'ok' };
+      }),
+      transferIn: vi.fn(
+        () =>
+          new Promise<{ status: string; data?: DataView }>((resolve) => {
+            resolveNextTransfer = resolve;
+          }),
+      ),
+    };
+
+    vi.stubGlobal('navigator', {
+      usb: {
+        getDevices: vi.fn().mockResolvedValue([mockDevice]),
+        requestDevice: vi.fn().mockResolvedValue(mockDevice),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    });
+
+    const driver = new WebUsbXbox360Driver();
+    const attached = await driver.tryAutoConnect();
+    expect(attached).toBe(true);
+    expect(driver.isConnected()).toBe(true);
+
+    // Before any real input packet arrives, getGamepad(true) yields to browser Gamepad API
+    expect(driver.getGamepad(true)).toBeNull();
+    // Initial GIP power-on (0x05 0x20) + LED packets were sent
+    expect(transferOutCalls.some((p) => p[0] === 0x05 && p[1] === 0x20)).toBe(true);
+
+    const flush = () => new Promise((r) => setTimeout(r, 0));
+
+    // 1. Simulate a GIP announce packet (0x02) with ACK-required flag (0x30 -> bit 0x10 set)
+    const announceBuf = new ArrayBuffer(8);
+    const announceDv = new DataView(announceBuf);
+    announceDv.setUint8(0, 0x02);
+    announceDv.setUint8(1, 0x30); // ACK required!
+    announceDv.setUint8(2, 0x07); // seq 7
+    announceDv.setUint8(3, 0x04); // payloadLen
+    resolveNextTransfer({ status: 'ok', data: announceDv });
+    await flush();
+
+    // Driver must ACK (0x01 0x20 seq=7) AND re-send power-on (0x05 0x20)
+    expect(transferOutCalls.some((p) => p[0] === 0x01 && p[1] === 0x20 && p[2] === 0x07)).toBe(true);
+    expect(transferOutCalls.filter((p) => p[0] === 0x05 && p[1] === 0x20).length).toBeGreaterThanOrEqual(2);
+
+    // 2. Now simulate a real 18-byte GIP gamepad input report (0x20) with A button pressed
+    const inputBuf = new ArrayBuffer(18);
+    const inputDv = new DataView(inputBuf);
+    inputDv.setUint8(0, 0x20);
+    inputDv.setUint8(4, 0x10); // A pressed
+    resolveNextTransfer({ status: 'ok', data: inputDv });
+    await flush();
+
+    const live = driver.getGamepad(true);
+    expect(live).not.toBeNull();
+    expect(live!.buttons[0].pressed).toBe(true);
+
+    // 3. destroy() must release the claimed USB interface and close the device cleanly (HMR/reload guard)
+    driver.destroy();
+    await flush();
+    expect(releaseInterface).toHaveBeenCalledWith(0);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(driver.isConnected()).toBe(false);
   });
 });

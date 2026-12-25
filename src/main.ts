@@ -16,6 +16,18 @@ if (!canvas) {
 const engine = new GameEngine(canvas);
 engine.start();
 
+// Ensure WebUSB Xbox interface & RAF loops release cleanly on reload, tab close, or Vite HMR
+const cleanupEngine = () => engine.destroy();
+window.addEventListener('beforeunload', cleanupEngine);
+window.addEventListener('pagehide', cleanupEngine);
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    window.removeEventListener('beforeunload', cleanupEngine);
+    window.removeEventListener('pagehide', cleanupEngine);
+    engine.destroy();
+  });
+}
+
 const pauseScreen = new PauseScreen(engine);
 const shopModal = new ShopModal(engine);
 const ferryModal = new FerryModal(engine);

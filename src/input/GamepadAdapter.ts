@@ -257,23 +257,53 @@ export class GamepadAdapter {
   }
 }
 
+function hasActiveGamepadInput(pad: Gamepad): boolean {
+  for (const b of pad.buttons) {
+    if (b && (b.pressed || b.value > 0.5)) return true;
+  }
+  for (let i = 0; i < Math.min(4, pad.axes.length); i++) {
+    if (Math.abs(pad.axes[i] ?? 0) > STICK_DEADZONE) return true;
+  }
+  return false;
+}
+
 /**
- * Finds the best active connected gamepad from `navigator.getGamepads()`,
- * preferring Xbox / Microsoft controllers if multiple virtual HID devices exist.
+ * Finds the best active connected gamepad from `navigator.getGamepads()`:
+ * 1. Any connected gamepad currently receiving live button/stick input (prevents a
+ *    stale/phantom slot 0 from masking the real controller).
+ * 2. Otherwise prefers Xbox / PowerA / Microsoft controllers (and newest timestamp).
  */
 export function selectActiveBrowserGamepad(): Gamepad | null {
   if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
     return null;
   }
   const pads = navigator.getGamepads();
+  let activePad: Gamepad | null = null;
+  let preferredXbox: Gamepad | null = null;
   let fallback: Gamepad | null = null;
+
   for (const pad of pads) {
     if (!pad || !pad.connected) continue;
-    const id = pad.id.toLowerCase();
-    if (id.includes('xbox') || id.includes('360') || id.includes('045e') || id.includes('xinput')) {
-      return pad;
+    if (hasActiveGamepadInput(pad)) {
+      if (!activePad || pad.timestamp >= activePad.timestamp) {
+        activePad = pad;
+      }
     }
-    if (!fallback) fallback = pad;
+    const id = pad.id.toLowerCase();
+    if (
+      id.includes('xbox') ||
+      id.includes('360') ||
+      id.includes('045e') ||
+      id.includes('20d6') ||
+      id.includes('xinput')
+    ) {
+      if (!preferredXbox || pad.timestamp >= preferredXbox.timestamp) {
+        preferredXbox = pad;
+      }
+    }
+    if (!fallback || pad.timestamp >= fallback.timestamp) {
+      fallback = pad;
+    }
   }
-  return fallback;
+  return activePad ?? preferredXbox ?? fallback;
 }

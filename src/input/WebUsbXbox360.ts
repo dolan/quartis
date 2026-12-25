@@ -33,6 +33,7 @@ interface UsbDeviceLike {
   close(): Promise<void>;
   selectConfiguration(configurationValue: number): Promise<void>;
   claimInterface(interfaceNumber: number): Promise<void>;
+  releaseInterface?(interfaceNumber: number): Promise<void>;
   transferIn(
     endpointNumber: number,
     length: number,
@@ -216,34 +217,59 @@ const SUPPORTED_XBOX_USB_VENDORS = new Set([
  */
 export class WebUsbXbox360Driver {
   private device: UsbDeviceLike | null = null;
+  private claimedInterface: number | null = null;
   private latestState: GamepadLike | null = null;
+  private hasReceivedReport = false;
   private reading = false;
   private onStatusChange: ((connectedName: string | null) => void) | null = null;
+  private readonly onUsbConnectBound: () => void;
   private readonly onUsbDisconnectBound: (ev: { device?: UsbDeviceLike }) => void;
 
   constructor(onStatusChange?: (connectedName: string | null) => void) {
     this.onStatusChange = onStatusChange ?? null;
+    this.onUsbConnectBound = () => {
+      if (!this.device) {
+        void this.tryAutoConnect();
+      }
+    };
     this.onUsbDisconnectBound = (ev) => {
       if (this.device && ev.device === this.device) {
         this.handleDisconnect();
       }
     };
     const usb = getNavigatorUsb();
+    usb?.addEventListener?.('connect', this.onUsbConnectBound);
     usb?.addEventListener?.('disconnect', this.onUsbDisconnectBound);
   }
 
   destroy(): void {
     this.reading = false;
     const usb = getNavigatorUsb();
+    usb?.removeEventListener?.('connect', this.onUsbConnectBound);
     usb?.removeEventListener?.('disconnect', this.onUsbDisconnectBound);
-    if (this.device?.opened) {
-      void this.device.close().catch(() => {});
-    }
+    const dev = this.device;
+    const iface = this.claimedInterface;
     this.device = null;
+    this.claimedInterface = null;
     this.latestState = null;
+    this.hasReceivedReport = false;
+    if (dev?.opened) {
+      const release =
+        iface !== null && typeof dev.releaseInterface === 'function'
+          ? dev.releaseInterface(iface).catch(() => {})
+          : Promise.resolve();
+      void release.then(() => dev.close().catch(() => {}));
+    }
   }
 
-  getGamepad(): GamepadLike | null {
+  /**
+   * Returns the live WebUSB gamepad snapshot. If a native browser Gamepad is also
+   * active and WebUSB has not yet received an input report, returns null so WebUSB
+   * never masks a working native Gamepad API controller.
+   */
+  getGamepad(hasBrowserGamepad = false): GamepadLike | null {
+    if (!this.latestState) return null;
+    if (hasBrowserGamepad && !this.hasReceivedReport) return null;
     return this.latestState;
   }
 
@@ -289,7 +315,10 @@ export class WebUsbXbox360Driver {
       });
       const ok = await this.attachDevice(device);
       if (!ok) {
-        return { ok: false, error: 'Could not claim Xbox USB interface (try unplugging/replugging).' };
+        return {
+          ok: false,
+          error: 'Could not claim Xbox USB interface — close other Quartis tabs or replug USB.',
+        };
       }
       return { ok: true, name: this.latestState?.id ?? 'Xbox Controller (WebUSB)' };
     } catch (err) {
@@ -300,6 +329,20 @@ export class WebUsbXbox360Driver {
 
   private async attachDevice(device: UsbDeviceLike): Promise<boolean> {
     try {
+      // Stop any stale read loop before (re)attaching
+      if (this.device) {
+        const oldDev = this.device;
+        const oldIface = this.claimedInterface;
+        this.reading = false;
+        this.device = null;
+        this.claimedInterface = null;
+        if (oldDev !== device && oldDev.opened) {
+          if (oldIface !== null && typeof oldDev.releaseInterface === 'function') {
+            await oldDev.releaseInterface(oldIface).catch(() => {});
+          }
+          await oldDev.close().catch(() => {});
+        }
+      }
       if (!device.opened) {
         await device.open();
       }
@@ -342,6 +385,8 @@ export class WebUsbXbox360Driver {
       if (!targetIface || !inEp) return false;
 
       await device.claimInterface(targetIface.interfaceNumber);
+      this.claimedInterface = targetIface.interfaceNumber;
+      this.hasReceivedReport = false;
 
       // Wake / initialize controller LED & input stream
       if (outEp) {
@@ -403,6 +448,20 @@ export class WebUsbXbox360Driver {
           const res = await device.transferIn(endpointIn, 64);
           if (res.status === 'ok' && res.data && res.data.byteLength >= 2) {
             const cmd = res.data.getUint8(0);
+            const flags = res.data.getUint8(1);
+            // Acknowledge GIP packets that request an ACK (flags bit 0x10) so Series/PowerA pads keep streaming
+            if (isGip && endpointOut !== null && (flags & 0x10) !== 0 && res.data.byteLength >= 4) {
+              const seq = res.data.getUint8(2);
+              const payloadLen = res.data.getUint8(3);
+              try {
+                await device.transferOut(
+                  endpointOut,
+                  new Uint8Array([0x01, 0x20, seq, 0x09, 0x00, cmd, 0x20, payloadLen, 0x00, 0x00, 0x00, 0x00, 0x00]),
+                );
+              } catch {
+                // Ignore
+              }
+            }
             // If a GIP controller sends an announce/status packet (0x02) on wake, re-send power-on
             if (isGip && cmd === 0x02 && endpointOut !== null) {
               try {
@@ -417,6 +476,7 @@ export class WebUsbXbox360Driver {
             }
             const parsed = parseXboxUsbReport(res.data, deviceName);
             if (parsed) {
+              this.hasReceivedReport = true;
               this.latestState = parsed;
             }
           }
@@ -433,7 +493,9 @@ export class WebUsbXbox360Driver {
     const wasConnected = this.latestState !== null;
     this.reading = false;
     this.device = null;
+    this.claimedInterface = null;
     this.latestState = null;
+    this.hasReceivedReport = false;
     if (wasConnected) {
       this.onStatusChange?.(null);
     }

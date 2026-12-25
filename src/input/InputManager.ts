@@ -26,6 +26,7 @@ export class InputManager {
   private readonly onPreventBrowserGestureBound: (e: Event) => void;
   private readonly onGamepadConnectedBound: (e: GamepadEvent) => void;
   private readonly onGamepadDisconnectedBound: () => void;
+  private readonly onVisibilityChangeBound: () => void;
   private onGamepadStatusCallback: ((connectedName: string | null) => void) | null = null;
   private lastKnownGamepadName: string | null = null;
 
@@ -61,12 +62,20 @@ export class InputManager {
       this.lastKnownGamepadName = active ? active.id : null;
       this.onGamepadStatusCallback?.(this.lastKnownGamepadName);
     };
+    this.onVisibilityChangeBound = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible' && !this.webUsbXbox.isConnected()) {
+        void this.webUsbXbox.tryAutoConnect();
+      }
+    };
 
     window.addEventListener('keydown', this.onKeyDownBound);
     window.addEventListener('keyup', this.onKeyUpBound);
     window.addEventListener('blur', this.onBlurBound);
     window.addEventListener('gamepadconnected', this.onGamepadConnectedBound);
     window.addEventListener('gamepaddisconnected', this.onGamepadDisconnectedBound);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.onVisibilityChangeBound);
+    }
 
     targetEl.addEventListener('pointerdown', this.onPointerDownBound);
     // Non-passive touch/gesture/contextmenu guards on the game canvas prevent
@@ -88,6 +97,9 @@ export class InputManager {
     window.removeEventListener('blur', this.onBlurBound);
     window.removeEventListener('gamepadconnected', this.onGamepadConnectedBound);
     window.removeEventListener('gamepaddisconnected', this.onGamepadDisconnectedBound);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.onVisibilityChangeBound);
+    }
 
     this.targetEl.removeEventListener('pointerdown', this.onPointerDownBound);
     this.targetEl.removeEventListener('touchstart', this.onPreventBrowserGestureBound);
@@ -121,8 +133,9 @@ export class InputManager {
       kbY *= Math.SQRT1_2;
     }
 
-    // 2. Gamepad movement & buttons (WebUSB Xbox 360 direct driver OR browser Gamepad API)
-    const gp = this.webUsbXbox.getGamepad() ?? selectActiveBrowserGamepad();
+    // 2. Gamepad movement & buttons (WebUSB Xbox 360/GIP direct driver OR browser Gamepad API)
+    const browserGp = selectActiveBrowserGamepad();
+    const gp = this.webUsbXbox.getGamepad(Boolean(browserGp)) ?? browserGp;
     const gpOut = this.gamepad.pollGamepad(gp, dtMs);
     if (gpOut.controllerName !== this.lastKnownGamepadName) {
       this.lastKnownGamepadName = gpOut.controllerName;
