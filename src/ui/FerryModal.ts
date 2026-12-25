@@ -225,6 +225,7 @@ export class FerryModal {
 
     this.syncSelectionUi();
     this.drawMap(performance.now() / 1000);
+    this.rootEl.querySelector<HTMLButtonElement>('#ferry-board-btn')?.focus();
   }
 
   private syncSelectionUi(): void {

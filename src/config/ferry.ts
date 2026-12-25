@@ -51,7 +51,7 @@ export const FERRY_DOCKS: readonly FerryDockDef[] = [
     landingTileX: getRiverCenterX(3, 13) + 4,
     landingTileY: 13,
     landingFacing: 'right',
-    requiredFlags: ['boat_repaired'],
+    requiredFlags: [], // Pre-working landing on the East bank so repairing any West dock lets you cross!
   },
   {
     id: 'south_west',
@@ -67,7 +67,7 @@ export const FERRY_DOCKS: readonly FerryDockDef[] = [
     landingTileX: getRiverCenterX(4, 13) - 4,
     landingTileY: 13,
     landingFacing: 'left',
-    requiredFlags: ['boat_repaired', 'dock_south_repaired'],
+    requiredFlags: ['dock_south_repaired'],
   },
   {
     id: 'south',
@@ -83,7 +83,7 @@ export const FERRY_DOCKS: readonly FerryDockDef[] = [
     landingTileX: getRiverCenterX(4, 13) + 4,
     landingTileY: 13,
     landingFacing: 'right',
-    requiredFlags: ['boat_repaired', 'dock_south_repaired'],
+    requiredFlags: ['dock_south_repaired'],
   },
 ];
 

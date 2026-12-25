@@ -2131,10 +2131,11 @@ export class GameEngine {
           if (rep.ok) {
             this.sfx.play('matter_printer_craft');
             this.sfx.play('lattice_relay_ping');
-            this.pushToast('Ferry Skiff Repaired!', 'You can now cross the curving river forever between working docks!', '#38bdf8', 4600);
+            this.npcAutoTalkCooldowns.delete(npc.id);
+            this.pushToast('Ferry Skiff Repaired!', 'You can now sail to the East River Dock [D4] — interact again to cross!', '#38bdf8', 4600);
             openOrStream(
               'Ferry Skiff Repaired!',
-              'Hull sealed with nanites and an Astral Orb! Interact with any working dock to open the Ferry Route Chart and choose your landing.',
+              'Hull sealed with nanites and an Astral Orb! Interact again to open the Ferry Route Chart and sail to the working East River Dock [D4].',
               '#38bdf8',
             );
           } else {
@@ -2154,8 +2155,9 @@ export class GameEngine {
           const rep = tryWorldRepair(this.playerState, npc.flagId, { nanites: 40, meteors: 1 });
           if (rep.ok) {
             this.sfx.play('matter_printer_craft');
-            this.pushToast('Southern Crossing Repaired!', 'Both southern river landings are now linked to the ferry network!', '#38bdf8', 4200);
-            openOrStream('Dock Repaired!', 'Pilings welded! Interact again to choose any working dock on the Ferry Route Chart.', '#38bdf8');
+            this.npcAutoTalkCooldowns.delete(npc.id);
+            this.pushToast('Southern Crossing Repaired!', 'Both [E4] docks are now linked to the East River Dock [D4] — interact again to cross!', '#38bdf8', 4200);
+            openOrStream('Dock Repaired!', 'Pilings welded! Interact again to open the Ferry Route Chart and sail to any working dock.', '#38bdf8');
           } else {
             openOrStream(
               npc.name,
@@ -2163,10 +2165,6 @@ export class GameEngine {
               '#fb923c',
             );
           }
-          break;
-        }
-        if (!boatRepaired) {
-          openOrStream(npc.name, 'Repair the Ferry Skiff at the West River Dock [D4] first!', '#fb923c');
           break;
         }
         if (this.onOpenFerryCallback) {

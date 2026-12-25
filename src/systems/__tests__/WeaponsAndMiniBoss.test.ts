@@ -294,7 +294,14 @@ describe('Charged Spin Attack (Inductive Spin Cleave)', () => {
 });
 
 describe('Logarithmic Level Curve, Railgun, Mini-Boss Vulnerabilities, 5-Switch Puzzles & Dead Drop Bomb', () => {
-  it('enforces a steep logarithmic level curve requiring >10,000 cumulative XP to reach Level 10', () => {
+  it('enforces a steep logarithmic level curve that doubles at Lv 4->5 and requires >24,000 cumulative XP to reach Level 10', () => {
+    expect(xpForLevel(2)).toBe(60);
+    expect(xpForLevel(3)).toBe(105);
+    expect(xpForLevel(4)).toBe(184);
+    // Starting at level 4 (Lv 4->5), XP requirement doubles (643 vs old 322) and continues at 1.75x
+    expect(xpForLevel(5)).toBe(643);
+    expect(xpForLevel(6)).toBe(Math.round(120 * Math.pow(1.75, 4)));
+
     let totalTo10 = 0;
     for (let lv = 2; lv <= 10; lv++) {
       const req = xpForLevel(lv);
@@ -303,7 +310,7 @@ describe('Logarithmic Level Curve, Railgun, Mini-Boss Vulnerabilities, 5-Switch 
       }
       totalTo10 += req;
     }
-    expect(totalTo10).toBeGreaterThan(10000);
+    expect(totalTo10).toBeGreaterThan(24000);
   });
 
   it('implements Magnetic Slug Railgun with expensive separate capacitor cell and no spin charge', () => {

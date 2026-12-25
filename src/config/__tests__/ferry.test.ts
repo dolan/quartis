@@ -6,15 +6,24 @@ import {
 } from '../ferry.ts';
 
 describe('River Ferry Route Network', () => {
-  it('returns only working docks excluding the current dock', () => {
-    expect(getAvailableFerryDestinations('west', [])).toEqual([]);
+  it('keeps East River Dock [D4] pre-working and returns only other working docks', () => {
+    // East River Dock is pre-working from the start so repairing any West dock lets you cross immediately
+    expect(getAvailableFerryDestinations('west', []).map((d) => d.id)).toEqual(['east']);
+    expect(getAvailableFerryDestinations('east', [])).toEqual([]);
 
-    // With only boat_repaired: west <-> east are working
+    // With only boat_repaired: west <-> east are working immediately
     const afterBoat = getAvailableFerryDestinations('west', ['boat_repaired']);
     expect(afterBoat.map((d) => d.id)).toEqual(['east']);
 
     const fromEastAfterBoat = getAvailableFerryDestinations('east', ['boat_repaired']);
     expect(fromEastAfterBoat.map((d) => d.id)).toEqual(['west']);
+
+    // With only dock_south_repaired: south_west can immediately reach pre-working East River Dock [D4] & South Cove Dock [E4]
+    const afterSouth = getAvailableFerryDestinations('south_west', ['dock_south_repaired']);
+    expect(afterSouth.map((d) => d.id)).toEqual(['east', 'south']);
+
+    const fromSouthAfterSouth = getAvailableFerryDestinations('south', ['dock_south_repaired']);
+    expect(fromSouthAfterSouth.map((d) => d.id)).toEqual(['east', 'south_west']);
 
     // With boat_repaired + dock_south_repaired: all 3 other docks are selectable from any dock
     const allFlags = ['boat_repaired', 'dock_south_repaired'];

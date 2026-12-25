@@ -133,12 +133,15 @@ export function createInitialPlayerState(avatar: 'male' | 'female' = 'male'): Pl
 
 /**
  * Logarithmic level progression curve (exponential XP-per-level):
- * Lv 1->2: 60, Lv 2->3: 105, Lv 4->5: 322, Lv 6->7: 985, Lv 8->9: 3017, Lv 9->10: 5280 (~12,240 cumulative).
+ * Lv 1->2: 60, Lv 2->3: 105, Lv 3->4: 184;
+ * Starting at Level 4 (Lv 4->5), the curve doubles and continues at 1.75× per level:
+ * Lv 4->5: 643, Lv 5->6: 1125, Lv 6->7: 1970, Lv 7->8: 3447, Lv 8->9: 6033, Lv 9->10: 10558 (~24,125 cumulative).
  * Encourages broad overworld exploration and dungeon runs rather than quick grinding.
  */
 export function xpForLevel(targetLevel: number): number {
   if (targetLevel <= 1) return 0;
-  return Math.round(60 * Math.pow(1.75, targetLevel - 2));
+  const base = targetLevel >= 5 ? 120 : 60;
+  return Math.round(base * Math.pow(1.75, targetLevel - 2));
 }
 
 export function getEffectiveAttack(player: PlayerState): number {
