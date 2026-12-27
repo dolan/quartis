@@ -10,6 +10,7 @@ import type { MapDefinition } from '../../types/world.ts';
 import { createLayer } from '../../world/mapBuilders.ts';
 import { TileMap } from '../../world/TileMap.ts';
 import {
+  fireParticleBeam,
   launchGrappleReel,
   updateEnemies,
   updateEnemyOrdnance,
@@ -17,7 +18,14 @@ import {
   type CombatCallbacks,
 } from '../Combat.ts';
 import { createIdleHop } from '../Physics.ts';
-import { createInitialDungeonState, createInitialPlayerState } from '../Progression.ts';
+import {
+  addOwnedEquipment,
+  awardXp,
+  createInitialDungeonState,
+  createInitialPlayerState,
+  selectOwnedWeapon,
+  SYNDICATE_PARTICLE_BEAM,
+} from '../Progression.ts';
 
 function makePitTestMap(): TileMap {
   const z0 = createLayer(14, 10, 'ground');
@@ -262,5 +270,71 @@ describe('Magnetic Grapple-Reel & Z-Level Pit Falls', () => {
     updateEnemyOrdnance(effects, player, pState, 30, callbacks);
     expect(onPlayerDamaged).toHaveBeenCalledTimes(1);
     expect(player.knockbackVx).toBeGreaterThan(250);
+  });
+
+  it('allows Particle Lance energy shots to trip distant mechanical breaker switches across pits', () => {
+    const map = makePitTestMap();
+    const player = makePlayer(4 * 32 + 16, 4 * 32 + 16); // Aligned with remote switch at (8, 4)
+    const pState = createInitialPlayerState('male');
+    awardXp(pState, 300); // reach Lv 3+
+    addOwnedEquipment(pState, SYNDICATE_PARTICLE_BEAM);
+    expect(selectOwnedWeapon(pState, SYNDICATE_PARTICLE_BEAM.id).ok).toBe(true);
+
+    const dState = createInitialDungeonState('test_pit');
+    const projectiles: ProjectileEntity[] = [];
+    const onSwitchHit = vi.fn();
+    const callbacks: CombatCallbacks = {
+      onEnemyDamaged: vi.fn(),
+      onEnemyKilled: vi.fn(),
+      onPlayerDamaged: vi.fn(),
+      onDropCollected: vi.fn(),
+      onSwitchHit,
+    };
+
+    expect(fireParticleBeam(player, pState, projectiles)).toBe('fired');
+    for (let i = 0; i < 30; i++) {
+      updateProjectiles(projectiles, player, [], [], map, dState, 1 / 60, callbacks);
+    }
+
+    expect(onSwitchHit).toHaveBeenCalledTimes(1);
+    expect(onSwitchHit.mock.calls[0][0].switchId).toBe('sw_remote');
+  });
+
+  it('enforces thermal_lance directional cone geometry (hits in front, misses behind)', () => {
+    const pState = createInitialPlayerState('male');
+    const onPlayerDamaged = vi.fn();
+    const callbacks: CombatCallbacks = {
+      onEnemyDamaged: vi.fn(),
+      onEnemyKilled: vi.fn(),
+      onPlayerDamaged,
+      onDropCollected: vi.fn(),
+    };
+
+    const playerBehind = makePlayer(110, 160); // West of lance pointing East
+    const lanceBehind: EnemyOrdnanceEffect[] = [
+      {
+        id: 'ord_lance_1',
+        kind: 'thermal_lance',
+        sourceEnemyId: 'e1',
+        x: 150,
+        y: 160,
+        dirX: 1,
+        dirY: 0,
+        z: 0,
+        radius: 66,
+        damage: 10,
+        knockbackMultiplier: 1,
+        phase: 'active',
+        timerMs: 120,
+        durationMs: 220,
+        hitPlayer: false,
+      },
+    ];
+    updateEnemyOrdnance(lanceBehind, playerBehind, pState, 16, callbacks);
+    expect(onPlayerDamaged).not.toHaveBeenCalled();
+
+    const playerInFront = makePlayer(190, 160); // East, directly inside cone
+    updateEnemyOrdnance(lanceBehind, playerInFront, pState, 16, callbacks);
+    expect(onPlayerDamaged).toHaveBeenCalledTimes(1);
   });
 });

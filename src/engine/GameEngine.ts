@@ -27,7 +27,12 @@ import { MusicManager } from '../audio/MusicManager.ts';
 import { resolveFootstepSurfaceForMap, SfxManager } from '../audio/SfxManager.ts';
 import { InputManager } from '../input/InputManager.ts';
 import { Camera } from '../render/Camera.ts';
-import { createDungeonTitleBanner, HudRenderer, type SafeAreaInsets } from '../render/Hud.ts';
+import {
+  createDungeonTitleBanner,
+  formatInteractPrompt,
+  HudRenderer,
+  type SafeAreaInsets,
+} from '../render/Hud.ts';
 import { Renderer } from '../render/Renderer.ts';
 import { preloadSpriteAssets } from '../render/SpriteAssets.ts';
 import {
@@ -2968,10 +2973,7 @@ export class GameEngine {
       this.activeModal !== null ||
       this.activeMarquee !== null;
     const rawPrompt = modalOrMenuOpen ? null : this.getCurrentInteractPrompt();
-    const displayPrompt =
-      rawPrompt && this.compactMode
-        ? rawPrompt.replace(/^\[E\]\s*/i, 'TAP • ').replace(/\s*\[E\]$/i, ' • TAP')
-        : rawPrompt;
+    const displayPrompt = formatInteractPrompt(rawPrompt, this.compactMode);
 
     if (
       this.onInteractPromptChangeCallback &&

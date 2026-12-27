@@ -38,6 +38,15 @@ export interface HudRenderData {
   safeInsets: SafeAreaInsets;
 }
 
+export function formatInteractPrompt(
+  rawPrompt: string | null,
+  compactMode: boolean,
+): string | null {
+  if (!rawPrompt) return null;
+  if (!compactMode) return rawPrompt;
+  return rawPrompt.replace(/^\[E\]\s*/i, 'TAP • ').replace(/\s*\[E\]$/i, ' • TAP');
+}
+
 export const DUNGEON_TITLE_TIMING = {
   fadeInMs: 500,
   holdMs: 1000,

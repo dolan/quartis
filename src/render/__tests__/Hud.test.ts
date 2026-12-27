@@ -3,6 +3,7 @@ import {
   computeDungeonTitleMotion,
   createDungeonTitleBanner,
   DUNGEON_TITLE_TIMING,
+  formatInteractPrompt,
 } from '../Hud.ts';
 
 describe('Floating Dungeon Title Banner', () => {
@@ -107,5 +108,18 @@ describe('Floating Dungeon Title Banner', () => {
     expect(deadDrop.subtitle).toBe('Primary Lattice Relay');
     expect(deadDrop.eyebrow).toBe('ENDGAME SECTOR');
     expect(deadDrop.accentColor).toBe('#fde047');
+  });
+
+  it('formats interact prompts with TAP cues on mobile/compact mode while preserving [E] on desktop', () => {
+    expect(formatInteractPrompt(null, true)).toBeNull();
+    expect(formatInteractPrompt('[E] West River Dock — River Ferry / Repair', false)).toBe(
+      '[E] West River Dock — River Ferry / Repair',
+    );
+    expect(formatInteractPrompt('[E] West River Dock — River Ferry / Repair', true)).toBe(
+      'TAP • West River Dock — River Ferry / Repair',
+    );
+    expect(formatInteractPrompt('Sealed Bulkhead — Requires Visor [E]', true)).toBe(
+      'Sealed Bulkhead — Requires Visor • TAP',
+    );
   });
 });
