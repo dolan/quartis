@@ -679,7 +679,10 @@ export function buildOverworldSector(spec: OverworldSectorSpec): MapDefinition {
         facing: 'right',
         railSegmentId: segId,
         flagId: segId,
-        dialogue: `Rail Crew Foreman: Track bed's buckled and overgrown here in [${spec.coord}]. Bring 1 Astral Orb + 30% nanites to clear and weld this segment back online.`,
+        dialogue:
+          spec.coord === 'B4'
+            ? `Rail Crew Foreman: Track bed's buckled here in [B4]. Bring 1 Astral Orb + 30% nanites to weld it. To reach the 3rd segment across the river in [B5], take the River Ferry at [D4] or [E4] to the East Bank and head north through [D5] → [C5] → [B5].`
+            : `Rail Crew Foreman: Track bed's buckled and overgrown here in [${spec.coord}]. Bring 1 Astral Orb + 30% nanites to clear and weld this segment back online.`,
       });
     }
   }

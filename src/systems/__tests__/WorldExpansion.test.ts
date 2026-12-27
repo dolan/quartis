@@ -118,6 +118,33 @@ describe('Terresla World & Economy Expansion (Modules A–H)', () => {
       expect(seen.has('37,13'), `${sectorId} river must block foot crossing from west to east`).toBe(false);
     }
 
+    // East-bank foot reachability from [D4] East Dock landing -> [D5] -> [C5] -> [B5] (rail_seg_3 Foreman)
+    const canWalkBetween = (mapId: string, start: [number, number], goal: [number, number]): boolean => {
+      const tm = new TileMap(createMapById(mapId));
+      const seen = new Set<string>([`${start[0]},${start[1]}`]);
+      const q: Array<[number, number]> = [start];
+      while (q.length > 0) {
+        const [x, y] = q.shift()!;
+        if (Math.abs(x - goal[0]) <= 1 && Math.abs(y - goal[1]) <= 1) return true;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (!tm.isTileWalkableAtZ(nx, ny, 0, {}, [], false)) continue;
+          const k = `${nx},${ny}`;
+          if (!seen.has(k)) {
+            seen.add(k);
+            q.push([nx, ny]);
+          }
+        }
+      }
+      return false;
+    };
+    expect(canWalkBetween('ow_D4', [eastDock!.tileX + 1, eastDock!.tileY], [38, 13]), 'D4 East dock -> D5 border').toBe(true);
+    expect(canWalkBetween('ow_D5', [2, 13], [19, 2]), 'D5 West -> C5 North border').toBe(true);
+    expect(canWalkBetween('ow_C5', [19, 25], [19, 2]), 'C5 South -> B5 North border').toBe(true);
+    const b5Foreman = (createMapById('ow_B5').npcs ?? []).find((n) => n.railSegmentId === 'rail_seg_3')!;
+    expect(canWalkBetween('ow_B5', [19, 25], [b5Foreman.tileX, b5Foreman.tileY]), 'B5 South -> rail_seg_3 Foreman').toBe(true);
+
     // Railroad depots & 3 repairable segments, with zero permanent trees on the track bed
     expect((createMapById('ow_B1').npcs ?? []).some((n) => n.role === 'rail_crew')).toBe(true);
     expect((createMapById('ow_A5').npcs ?? []).some((n) => n.role === 'rail_crew')).toBe(true);
