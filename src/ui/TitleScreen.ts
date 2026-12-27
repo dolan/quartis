@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { APP_VERSION } from '../config/game.ts';
 import type { GameEngine } from '../engine/GameEngine.ts';
 import { resolveRestoreLocation, SAVE_SLOT_COUNT } from '../systems/SaveSystem.ts';
 
@@ -319,6 +320,13 @@ export class TitleScreen {
                 step="5"
                 value="${sfxVolPct}"
               />
+            </div>
+            <div class="title-sound-row">
+              <div>
+                <strong>Build Version</strong>
+                <div class="title-subnote">Current Quartis client release</div>
+              </div>
+              <span class="title-version-badge" id="settings-version-badge">v${APP_VERSION}</span>
             </div>
           </div>
         </div>

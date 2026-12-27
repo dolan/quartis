@@ -16,3 +16,5 @@ Before generating or modifying **any** in-game content, maps, dungeons, puzzles,
    - **Terresla Palette & Geology (`INV-ENV-01..03`):** Calm K-type orange dwarf amber daylight, olive/russet/bronze flora, tectonically dead crust with localized mantle plumes (ancient intact basalt tubes & deep karst).
    - **Localization & Archive Contract (`INV-LORE-01..03`):** Keep all player-facing text localizable (`src/i18n/locales/*.ts`); collectible physical readables (`diary`, `book`, `note`, `log`) archive permanently in `PlayerState.readLoreIds`, while informational NPCs never archive into inventory and must be visited in person.
    - **Zero-Softlock Contract:** Dungeon keys live exclusively in `DungeonLocalState[dungeonId].keysHeld`; permanent progression gear lives in `PlayerState.keyTools`.
+5. **Version Number Reporting (Mandatory After Any Changes):**
+   - `APP_VERSION` in [src/config/game.ts](./src/config/game.ts) (displayed in the Settings screen) tracks the current game version. After making any code or content changes, always print out the current version number (e.g., `Version: v0.9`) in your response.
