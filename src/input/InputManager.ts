@@ -24,6 +24,8 @@ export class InputManager {
   private readonly onPointerUpBound: (e: PointerEvent) => void;
   private readonly onPointerCancelBound: (e: PointerEvent) => void;
   private readonly onPreventBrowserGestureBound: (e: Event) => void;
+  private readonly onPreventEdgeSwipeBound: (e: TouchEvent) => void;
+  private readonly onPreventHorizontalWheelBound: (e: WheelEvent) => void;
   private readonly onGamepadConnectedBound: (e: GamepadEvent) => void;
   private readonly onGamepadDisconnectedBound: () => void;
   private readonly onVisibilityChangeBound: () => void;
@@ -49,6 +51,23 @@ export class InputManager {
     this.onPointerCancelBound = this.handlePointerCancel.bind(this);
     this.onPreventBrowserGestureBound = (e: Event) => {
       if (e.cancelable) {
+        e.preventDefault();
+      }
+    };
+    this.onPreventEdgeSwipeBound = (e: TouchEvent) => {
+      // On iOS Safari & mobile browsers, cancelling touchstart near the left/right bezel
+      // stops the OS edge-swipe back/forward gesture before it starts.
+      if (!e.cancelable || e.touches.length === 0) return;
+      const t = e.touches[0];
+      const edgePx = 32;
+      const nearEdge = t.clientX <= edgePx || t.clientX >= window.innerWidth - edgePx;
+      if (nearEdge && (e.target === this.targetEl || e.target === document.body || e.target === document.documentElement)) {
+        e.preventDefault();
+      }
+    };
+    this.onPreventHorizontalWheelBound = (e: WheelEvent) => {
+      // Prevent macOS trackpad two-finger horizontal swipe from triggering browser Back/Forward
+      if (e.cancelable && Math.abs(e.deltaX) > 0) {
         e.preventDefault();
       }
     };
@@ -86,6 +105,10 @@ export class InputManager {
     targetEl.addEventListener('gesturestart', this.onPreventBrowserGestureBound, { passive: false });
     targetEl.addEventListener('gesturechange', this.onPreventBrowserGestureBound, { passive: false });
     targetEl.addEventListener('contextmenu', this.onPreventBrowserGestureBound);
+    targetEl.addEventListener('wheel', this.onPreventHorizontalWheelBound, { passive: false });
+    if (typeof document !== 'undefined') {
+      document.addEventListener('touchstart', this.onPreventEdgeSwipeBound, { passive: false });
+    }
     window.addEventListener('pointermove', this.onPointerMoveBound);
     window.addEventListener('pointerup', this.onPointerUpBound);
     window.addEventListener('pointercancel', this.onPointerCancelBound);
@@ -107,6 +130,10 @@ export class InputManager {
     this.targetEl.removeEventListener('gesturestart', this.onPreventBrowserGestureBound);
     this.targetEl.removeEventListener('gesturechange', this.onPreventBrowserGestureBound);
     this.targetEl.removeEventListener('contextmenu', this.onPreventBrowserGestureBound);
+    this.targetEl.removeEventListener('wheel', this.onPreventHorizontalWheelBound);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('touchstart', this.onPreventEdgeSwipeBound);
+    }
     window.removeEventListener('pointermove', this.onPointerMoveBound);
     window.removeEventListener('pointerup', this.onPointerUpBound);
     window.removeEventListener('pointercancel', this.onPointerCancelBound);

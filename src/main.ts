@@ -16,12 +16,27 @@ if (!canvas) {
 const engine = new GameEngine(canvas);
 engine.start();
 
+// Guard against accidental browser back-swipe / Android back gesture leaving the game mid-run
+const pushBackGuardState = () => {
+  try {
+    window.history.pushState({ quartisBackGuard: true }, '', window.location.href);
+  } catch {
+    // Ignore restricted history contexts
+  }
+};
+pushBackGuardState();
+const onPopStateGuard = () => {
+  pushBackGuardState();
+};
+window.addEventListener('popstate', onPopStateGuard);
+
 // Ensure WebUSB Xbox interface & RAF loops release cleanly on reload, tab close, or Vite HMR
 const cleanupEngine = () => engine.destroy();
 window.addEventListener('beforeunload', cleanupEngine);
 window.addEventListener('pagehide', cleanupEngine);
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
+    window.removeEventListener('popstate', onPopStateGuard);
     window.removeEventListener('beforeunload', cleanupEngine);
     window.removeEventListener('pagehide', cleanupEngine);
     engine.destroy();

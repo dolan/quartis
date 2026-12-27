@@ -91,4 +91,22 @@ describe('InputManager (Mobile Activation Pill & Keyboard Edge Triggers)', () =>
 
     input.destroy();
   });
+
+  it('prevents horizontal trackpad wheel events on the game canvas to block accidental browser back-swipes', () => {
+    const win = createMockEventTarget();
+    const target = createMockEventTarget();
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('navigator', { getGamepads: () => [] });
+
+    const input = new InputManager(target as unknown as HTMLElement);
+    const preventHorizontal = vi.fn();
+    target.dispatch('wheel', { deltaX: -24, deltaY: 0, cancelable: true, preventDefault: preventHorizontal });
+    expect(preventHorizontal).toHaveBeenCalledTimes(1);
+
+    const preventVertical = vi.fn();
+    target.dispatch('wheel', { deltaX: 0, deltaY: 20, cancelable: true, preventDefault: preventVertical });
+    expect(preventVertical).not.toHaveBeenCalled();
+
+    input.destroy();
+  });
 });
