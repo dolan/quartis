@@ -191,6 +191,11 @@ export class InputManager {
     this.onGamepadStatusCallback = cb;
   }
 
+  /** Queues an immediate Interact action (used by the tappable mobile/desktop prompt pill). */
+  triggerInteract(): void {
+    this.queuedInteract = true;
+  }
+
   getConnectedGamepadName(): string | null {
     return (
       this.webUsbXbox.getGamepad()?.id ??

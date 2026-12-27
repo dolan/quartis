@@ -30,6 +30,7 @@ export interface HudRenderData {
   activeMarquee: RealtimeMarqueeState | null;
   uiTimeSec: number;
   interactPrompt: string | null;
+  hideCanvasInteractPrompt?: boolean;
   touchDebug: TouchDebugState;
   inputConfig: InputConfig;
   fps: number;
@@ -163,7 +164,7 @@ export class HudRenderer {
       }
       if (data.activeMarquee) {
         this.drawRealtimeMarquee(ctx, viewportWidth, viewportHeight, data.activeMarquee, data);
-      } else {
+      } else if (!data.hideCanvasInteractPrompt) {
         this.drawInteractPrompt(ctx, viewportWidth, viewportHeight, data.interactPrompt, data);
       }
       this.drawToasts(ctx, viewportWidth, viewportHeight, data.toasts, data);

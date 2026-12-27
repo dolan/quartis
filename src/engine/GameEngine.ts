@@ -208,6 +208,9 @@ export class GameEngine {
   private onVictoryCallback: (() => void) | null = null;
   private onGamepadUiInputCallback: ((input: InputState) => void) | null = null;
   private onGamepadStatusCallback: ((name: string | null) => void) | null = null;
+  private onInteractPromptChangeCallback: ((prompt: string | null, compact: boolean) => void) | null = null;
+  private lastEmittedInteractPrompt: string | null = null;
+  private lastEmittedCompact = false;
 
   private rafId: number | null = null;
   private lastFrameTimeMs = 0;
@@ -286,6 +289,14 @@ export class GameEngine {
 
   onGamepadStatus(cb: (name: string | null) => void): void {
     this.onGamepadStatusCallback = cb;
+  }
+
+  onInteractPromptChange(cb: (prompt: string | null, compact: boolean) => void): void {
+    this.onInteractPromptChangeCallback = cb;
+  }
+
+  triggerInteract(): void {
+    this.input.triggerInteract();
   }
 
   getConnectedGamepadName(): string | null {
@@ -2873,7 +2884,8 @@ export class GameEngine {
     const nearbySwitch = this.map.findNearbySwitch(p.x, p.y, p.z);
     if (
       nearbySwitch &&
-      !this.map.isSwitchTriggered(nearbySwitch.switchId, nearbySwitch.dungeonId, this.dungeonState)
+      (nearbySwitch.toggleable ||
+        !this.map.isSwitchTriggered(nearbySwitch.switchId, nearbySwitch.dungeonId, this.dungeonState))
     ) {
       return `[E] Flip Switch: ${nearbySwitch.label}`;
     }
@@ -2947,6 +2959,30 @@ export class GameEngine {
       timeSec: this.elapsedSec,
     });
 
+    const modalOrMenuOpen =
+      this.titleScreenOpen ||
+      this.pauseScreenOpen ||
+      this.shopScreenOpen ||
+      this.ferryScreenOpen ||
+      this.victoryScreenOpen ||
+      this.activeModal !== null ||
+      this.activeMarquee !== null;
+    const rawPrompt = modalOrMenuOpen ? null : this.getCurrentInteractPrompt();
+    const displayPrompt =
+      rawPrompt && this.compactMode
+        ? rawPrompt.replace(/^\[E\]\s*/i, 'TAP • ').replace(/\s*\[E\]$/i, ' • TAP')
+        : rawPrompt;
+
+    if (
+      this.onInteractPromptChangeCallback &&
+      (displayPrompt !== this.lastEmittedInteractPrompt ||
+        this.compactMode !== this.lastEmittedCompact)
+    ) {
+      this.lastEmittedInteractPrompt = displayPrompt;
+      this.lastEmittedCompact = this.compactMode;
+      this.onInteractPromptChangeCallback(displayPrompt, this.compactMode);
+    }
+
     this.hud.render(this.ctx, this.viewportCssWidth, this.viewportCssHeight, {
       playerState: this.playerState,
       playerZ: this.player.z,
@@ -2958,7 +2994,8 @@ export class GameEngine {
       activeModal: this.activeModal,
       activeMarquee: this.activeMarquee,
       uiTimeSec: this.uiElapsedSec,
-      interactPrompt: this.activeModal ? null : this.getCurrentInteractPrompt(),
+      interactPrompt: displayPrompt,
+      hideCanvasInteractPrompt: Boolean(this.onInteractPromptChangeCallback),
       touchDebug: this.input.getTouchDebugState(),
       inputConfig: INPUT_CONFIG,
       fps: this.fps,

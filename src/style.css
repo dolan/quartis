@@ -51,6 +51,49 @@ body,
   -webkit-user-drag: none;
 }
 
+#btn-interact-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%);
+  z-index: 22;
+  max-width: calc(100vw - 24px);
+  min-height: 32px;
+  padding: 6px 15px;
+  border-radius: 8px;
+  border: 1.5px solid #fbbf24;
+  background: rgba(15, 23, 42, 0.92);
+  color: #fef08a;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+#btn-interact-prompt[data-compact='true'] {
+  bottom: max(12px, calc(var(--safe-bottom) + 10px));
+  min-height: 38px;
+  padding: 8px 18px;
+  font-size: 13px;
+  border-radius: 999px;
+}
+
+#btn-interact-prompt:active {
+  transform: translateX(-50%) scale(0.96);
+  background: rgba(30, 41, 59, 0.98);
+  border-color: #fde047;
+}
+
+#btn-interact-prompt[hidden] {
+  display: none;
+}
+
 #toolbar-root {
   position: fixed;
   top: max(6px, var(--safe-top));

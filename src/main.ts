@@ -62,6 +62,30 @@ engine.onOpenFerry((fromDockId) => {
   shopModal.close();
   ferryModal.open(fromDockId);
 });
+
+const btnInteractPrompt = document.getElementById('btn-interact-prompt') as HTMLButtonElement | null;
+if (btnInteractPrompt) {
+  btnInteractPrompt.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+  });
+  btnInteractPrompt.addEventListener('touchstart', (e) => {
+    e.stopPropagation();
+  });
+  btnInteractPrompt.addEventListener('click', (e) => {
+    e.stopPropagation();
+    engine.triggerInteract();
+    btnInteractPrompt.blur();
+  });
+  engine.onInteractPromptChange((prompt, compact) => {
+    if (prompt) {
+      btnInteractPrompt.textContent = prompt;
+      btnInteractPrompt.dataset.compact = String(compact);
+      btnInteractPrompt.hidden = false;
+    } else {
+      btnInteractPrompt.hidden = true;
+    }
+  });
+}
 pauseScreen.onOpenSecondaryDialog((view) => {
   titleScreen.openSecondaryDialog(
     view,
