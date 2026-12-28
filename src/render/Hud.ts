@@ -541,8 +541,7 @@ export class HudRenderer {
     viewportWidth: number,
     data: HudRenderData,
   ): void {
-    const { playerState, dungeonId, dungeonState, safeInsets } = data;
-    const keysHeld = dungeonState[dungeonId]?.keysHeld ?? 0;
+    const { playerState, safeInsets } = data;
 
     const x = Math.max(6, safeInsets.left + 6);
     const y = Math.max(6, safeInsets.top + 6);
@@ -551,22 +550,20 @@ export class HudRenderer {
     const maxW = Math.max(145, viewportWidth - x - Math.max(6, safeInsets.right) - 126);
 
     const hasRare = playerState.rareDrops.meteors > 0 || playerState.rareDrops.astralOrbs > 0;
-    const barW = Math.min(82, Math.max(54, maxW - (hasRare ? 156 : 116)));
+    const barW = Math.min(88, Math.max(58, maxW - (hasRare ? 132 : 94)));
 
     ctx.font = 'bold 10px ui-monospace, monospace';
     const lvText = `LV${playerState.level}`;
     const goldText = `G:${playerState.gold}`;
-    const keyText = `K:${keysHeld}`;
     const metText = playerState.rareDrops.meteors > 0 ? `M:${playerState.rareDrops.meteors}` : '';
     const orbText = playerState.rareDrops.astralOrbs > 0 ? `O:${playerState.rareDrops.astralOrbs}` : '';
 
     const lvW = Math.ceil(ctx.measureText(lvText).width);
     const goldW = Math.ceil(ctx.measureText(goldText).width);
-    const keyW = Math.ceil(ctx.measureText(keyText).width);
     const metW = metText ? Math.ceil(ctx.measureText(metText).width) + 6 : 0;
     const orbW = orbText ? Math.ceil(ctx.measureText(orbText).width) + 6 : 0;
 
-    const pillW = Math.min(maxW, 8 + lvW + 7 + barW + 8 + goldW + 7 + keyW + metW + orbW + 8);
+    const pillW = Math.min(maxW, 8 + lvW + 7 + barW + 8 + goldW + metW + orbW + 8);
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
     roundRect(ctx, x, y, pillW, h, 7);
@@ -614,11 +611,7 @@ export class HudRenderer {
     ctx.font = 'bold 10px ui-monospace, monospace';
     ctx.fillStyle = '#facc15';
     ctx.fillText(goldText, cursorX, y + 17.5);
-    cursorX += goldW + 7;
-
-    ctx.fillStyle = keysHeld > 0 ? '#fde047' : '#94a3b8';
-    ctx.fillText(keyText, cursorX, y + 17.5);
-    cursorX += keyW;
+    cursorX += goldW;
 
     if (metText && cursorX + metW <= x + pillW - 4) {
       cursorX += 6;
@@ -635,8 +628,7 @@ export class HudRenderer {
   }
 
   private drawDesktopStatusPanel(ctx: CanvasRenderingContext2D, data: HudRenderData): void {
-    const { playerState, playerZ, dungeonId, dungeonState, enemiesRemaining } = data;
-    const keysHeld = dungeonState[dungeonId]?.keysHeld ?? 0;
+    const { playerState, playerZ, enemiesRemaining } = data;
 
     const x = 10;
     const y = 10;
@@ -725,17 +717,14 @@ export class HudRenderer {
     ctx.fillStyle = '#facc15';
     ctx.fillText(`G:${playerState.gold}`, barX, y + 106);
 
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillText(`KEY:${keysHeld}`, barX + 48, y + 106);
-
     ctx.fillStyle = '#fb923c';
-    ctx.fillText(`MET:${playerState.rareDrops.meteors}`, barX + 98, y + 106);
+    ctx.fillText(`MET:${playerState.rareDrops.meteors}`, barX + 62, y + 106);
 
     ctx.fillStyle = '#c084fc';
-    ctx.fillText(`ORB:${playerState.rareDrops.astralOrbs}`, barX + 148, y + 106);
+    ctx.fillText(`ORB:${playerState.rareDrops.astralOrbs}`, barX + 122, y + 106);
 
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText(`FOE:${enemiesRemaining}`, barX + 194, y + 106);
+    ctx.fillText(`FOE:${enemiesRemaining}`, barX + 180, y + 106);
   }
 
   private drawInteractPrompt(

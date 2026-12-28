@@ -5,6 +5,7 @@ import { IntroSequence } from './ui/IntroSequence.ts';
 import { PauseScreen } from './ui/PauseScreen.ts';
 import { ShopModal } from './ui/ShopModal.ts';
 import { TitleScreen } from './ui/TitleScreen.ts';
+import { TransitOverlay } from './ui/TransitOverlay.ts';
 import { VictorySequence } from './ui/VictorySequence.ts';
 import { WORLD_MAPS } from './world/WorldRegistry.ts';
 
@@ -46,6 +47,7 @@ if (import.meta.hot) {
 const pauseScreen = new PauseScreen(engine);
 const shopModal = new ShopModal(engine);
 const ferryModal = new FerryModal(engine);
+const transitOverlay = new TransitOverlay();
 const titleScreen = new TitleScreen(engine);
 const introSequence = new IntroSequence(engine);
 const victorySequence = new VictorySequence(engine, () => {
@@ -76,6 +78,12 @@ engine.onOpenFerry((fromDockId) => {
   pauseScreen.close();
   shopModal.close();
   ferryModal.open(fromDockId);
+});
+engine.onTransitAnimation((payload, onComplete) => {
+  pauseScreen.close();
+  shopModal.close();
+  ferryModal.close();
+  transitOverlay.play(payload, onComplete);
 });
 
 const btnInteractPrompt = document.getElementById('btn-interact-prompt') as HTMLButtonElement | null;
@@ -214,7 +222,14 @@ function handlePauseDirectionalInput(dir: 'up' | 'down' | 'left' | 'right'): voi
     return;
   }
 
-  // 3. Focus is inside the active panel body (e.g. Lore List, Inventory items, Map toggle):
+  // 3. Inside the segmented Inventory icon grid: Left/Right/Up/Down arrows move cleanly across tiles!
+  if (pauseScreen.isInventoryTabActive()) {
+    if (pauseScreen.navigateInventoryGrid(dir)) {
+      return;
+    }
+  }
+
+  // 4. Focus is inside other panel bodies (e.g. Lore List, Map toggle):
   //    Up/Down moves within the panel; Up from the first item climbs back to the top header!
   const panelItems = getFocusableControls(activePanel);
   if (dir === 'down') {

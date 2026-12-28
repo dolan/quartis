@@ -6,6 +6,7 @@ import { MiniMapRenderer } from '../render/MiniMapRenderer.ts';
 import { getEffectiveAttack, getEffectiveDefense } from '../systems/Progression.ts';
 import { DUNGEON_MAP_IDS } from '../systems/SaveSystem.ts';
 import { OVERWORLD_SECTORS } from '../world/overworld/OverworldAtlas.ts';
+import { getItemIconSvg } from './ItemIcons.ts';
 
 export type PauseTab = 'inventory' | 'archive' | 'map';
 export type MapViewMode = 'auto' | 'overworld' | 'local';
@@ -21,6 +22,30 @@ const SALVAGE_LABELS: Record<string, string> = {
   high_purity_quartis: 'High-Purity Quartis',
   refined_feedstock: 'Refined Feedstock',
 };
+
+const SALVAGE_DESCRIPTIONS: Record<string, string> = {
+  raw_basalt_slag: 'Stratoa lava-tube basalt slag. Used at Old Gus’s Fab (Locksmouth) for Sacrificial Shim Packs.',
+  tinted_silica: 'Optical-grade Stratoa silica. Required at Locksmouth to print the Spallation-Rated Visor.',
+  basin_ceramic: 'Passivated Aquatis ceramic plating. Required at Weir’s Edge to print the Passivation Cladding Kit.',
+  sunken_relay_core: 'Submerged Aquatis thruster coil. Required at Weir’s Edge to print the Amphibious Thruster Cell.',
+  magmasa_vent_core: 'High-temp Magmasa plume core. Required at Cinderstep for Hysteresis-Reset Frame & Annealed Heat-Sink Liner.',
+  high_purity_quartis: 'Refined deep-karst Quartis crystal. Required at Karstwatch to print the Aperture-Grade Housing.',
+  refined_feedstock: 'Dense Quartis nanite feedstock. Used at Karstwatch for Overclocked Nanite Packs & Capacitor Cells.',
+};
+
+interface InvGridItem {
+  key: string;
+  iconId: string;
+  name: string;
+  badge?: string;
+  meta: string;
+  description: string;
+  state: 'equipped' | 'owned' | 'locked';
+  actionKind?: 'equip_weapon' | 'eat_food';
+  actionId?: string;
+  actionLabel?: string;
+  actionDisabled?: boolean;
+}
 
 /**
  * Zelda-style Modal Pause Screen hosting:
@@ -59,6 +84,8 @@ export class PauseScreen {
   // Inline multi-page reader state inside the Permanent Lore Archive tab
   private selectedArchiveLoreId: string | null = null;
   private selectedArchivePage = 0;
+  private selectedInvKey: string | null = null;
+  private invItemsByKey = new Map<string, InvGridItem>();
 
   constructor(engine: GameEngine) {
     this.engine = engine;
@@ -300,7 +327,130 @@ export class PauseScreen {
     return isCurrentlyOverworld;
   }
 
-  private renderInventoryView(): void {
+  isInventoryTabActive(): boolean {
+    return this.open && this.activeTab === 'inventory';
+  }
+
+  /**
+   * Sensible 2D grid navigation across segmented inventory icon tiles.
+   * Returns true if handled inside the inventory grid; climbs back to the Pause header tabs
+   * when pressing Up from the top row.
+   */
+  navigateInventoryGrid(dir: 'left' | 'right' | 'up' | 'down'): boolean {
+    if (!this.isInventoryTabActive()) return false;
+    const slots = Array.from(this.panelInv.querySelectorAll<HTMLButtonElement>('.inv-slot'));
+    if (slots.length === 0) return false;
+
+    const curIdx = slots.findIndex(
+      (el) => el === document.activeElement || el.dataset.slotKey === this.selectedInvKey,
+    );
+    if (curIdx === -1) {
+      this.selectInventorySlot(slots[0], true);
+      return true;
+    }
+
+    if (dir === 'left' || dir === 'right') {
+      const nextIdx = (curIdx + (dir === 'right' ? 1 : -1) + slots.length) % slots.length;
+      this.selectInventorySlot(slots[nextIdx], true);
+      return true;
+    }
+
+    const rects = slots.map((el) => el.getBoundingClientRect());
+    const curRect = rects[curIdx];
+    const curCx = curRect.left + curRect.width / 2;
+    const curCy = curRect.top + curRect.height / 2;
+
+    let bestIdx = -1;
+    let bestScore = Infinity;
+    for (let i = 0; i < slots.length; i++) {
+      if (i === curIdx) continue;
+      const r = rects[i];
+      const cy = r.top + r.height / 2;
+      const dy = cy - curCy;
+      if (dir === 'down' && dy <= 12) continue;
+      if (dir === 'up' && dy >= -12) continue;
+
+      const cx = r.left + r.width / 2;
+      const score = Math.abs(dy) * 2.2 + Math.abs(cx - curCx);
+      if (score < bestScore) {
+        bestScore = score;
+        bestIdx = i;
+      }
+    }
+
+    if (bestIdx === -1) {
+      if (dir === 'up') {
+        this.focusActiveTabButton();
+        return true;
+      }
+      return true;
+    }
+
+    this.selectInventorySlot(slots[bestIdx], true);
+    return true;
+  }
+
+  private selectInventorySlot(btn: HTMLButtonElement, moveFocus: boolean): void {
+    const key = btn.dataset.slotKey;
+    if (!key) return;
+    this.selectedInvKey = key;
+    this.panelInv.querySelectorAll<HTMLButtonElement>('.inv-slot').forEach((el) => {
+      el.dataset.selected = el.dataset.slotKey === key ? 'true' : 'false';
+    });
+    if (moveFocus) {
+      btn.focus();
+      btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    this.renderInventoryInspector();
+  }
+
+  private executeInvItemAction(item: InvGridItem): void {
+    if (item.actionDisabled) return;
+    if (item.actionKind === 'equip_weapon' && item.actionId) {
+      this.engine.selectActiveWeapon(item.actionId);
+      this.renderInventoryView(true);
+    } else if (item.actionKind === 'eat_food' && item.actionId) {
+      this.engine.eatFoodFromInventory(item.actionId);
+      this.renderInventoryView(true);
+    }
+  }
+
+  private renderInventoryInspector(): void {
+    const host = this.panelInv.querySelector<HTMLElement>('#inv-inspector');
+    if (!host) return;
+    const item = (this.selectedInvKey && this.invItemsByKey.get(this.selectedInvKey)) || null;
+    if (!item) {
+      host.innerHTML = `<div class="inv-empty">Select any item icon to inspect details.</div>`;
+      return;
+    }
+
+    const actionBtnHtml = item.actionKind
+      ? `<button
+          type="button"
+          class="inv-inspector-btn ${item.actionKind === 'eat_food' ? 'eat' : 'equip'}"
+          id="inv-inspector-action"
+          ${item.actionDisabled ? 'disabled' : ''}
+        >${item.actionLabel ?? 'USE'}</button>`
+      : `<span class="inv-inspector-status ${item.state}">${item.state === 'equipped' ? 'EQUIPPED' : item.state === 'owned' ? 'CARRIED' : 'LOCKED'}</span>`;
+
+    host.innerHTML = `
+      <div class="inv-inspector-icon ${item.state}">${getItemIconSvg(item.iconId)}</div>
+      <div class="inv-inspector-copy">
+        <div class="inv-inspector-title-row">
+          <strong>${item.name}</strong>
+          <span class="inv-inspector-meta">${item.meta}</span>
+        </div>
+        <div class="inv-inspector-desc">${item.description}</div>
+      </div>
+      <div class="inv-inspector-cta">${actionBtnHtml}</div>
+    `;
+
+    host.querySelector<HTMLButtonElement>('#inv-inspector-action')?.addEventListener('click', () => {
+      this.executeInvItemAction(item);
+    });
+  }
+
+  private renderInventoryView(preserveFocus = false): void {
     const snap = this.engine.getPauseSnapshot();
     const p = snap.playerState;
     const atk = getEffectiveAttack(p);
@@ -311,100 +461,133 @@ export class PauseScreen {
     const isDungeon = DUNGEON_MAP_IDS.has(snap.mapDef.id);
     const dProg = snap.dungeonState[snap.mapDef.dungeonId];
 
-    const salvageEntries = Object.entries(p.salvage).filter(([, qty]) => qty > 0);
-    const salvageHtml =
-      salvageEntries.length > 0
-        ? salvageEntries
-            .map(
-              ([id, qty]) =>
-                `<div class="inv-chip owned"><span>${SALVAGE_LABELS[id] ?? id}</span><strong>×${qty}</strong></div>`,
-            )
-            .join('')
-        : `<div class="inv-empty">No underworld salvage carried yet.</div>`;
+    this.invItemsByKey.clear();
 
-    const foodEntries = Object.entries(p.foodInventory).filter(([, qty]) => qty > 0);
+    // 1. WEAPONS segment
+    const weaponItems: InvGridItem[] = p.ownedWeapons.map((w) => {
+      const isActive = p.equipment.weapon?.id === w.id;
+      const meetsLevel = p.level >= w.minLevel;
+      const kindTag =
+        w.weaponKind === 'railgun'
+          ? `RAILGUN • ${w.railgunChargeCost ?? 25}% CELL (${Math.round(p.railgunCharge)}%)`
+          : w.weaponKind === 'particle_beam'
+            ? `BEAM • ${w.naniteCost ?? 8}% NANITES`
+            : 'MELEE';
+      const item: InvGridItem = {
+        key: `wpn:${w.id}`,
+        iconId: w.id,
+        name: w.name,
+        badge: isActive ? 'EQ' : !meetsLevel ? `LV${w.minLevel}` : `+${w.attackBonus}`,
+        meta: `${kindTag} • ATK +${w.attackBonus} • Min LV ${w.minLevel}`,
+        description: w.description || 'Colonial combat weapon.',
+        state: isActive ? 'equipped' : meetsLevel ? 'owned' : 'locked',
+        actionKind: 'equip_weapon',
+        actionId: w.id,
+        actionLabel: isActive ? 'EQUIPPED' : meetsLevel ? 'EQUIP' : `LV ${w.minLevel} REQ`,
+        actionDisabled: isActive || !meetsLevel,
+      };
+      this.invItemsByKey.set(item.key, item);
+      return item;
+    });
+
+    // 2. RATIONS segment
     const atFullHp = p.stats.hp >= p.stats.maxHp;
-    const foodHtml =
-      foodEntries.length > 0
-        ? foodEntries
-            .map(([id, qty]) => {
-              const item = getFoodItemById(id);
-              const name = item?.name ?? id;
-              const healHp = item?.healHp ?? 15;
-              const desc = item?.description ?? '';
-              return `
-                <div class="inv-weapon inv-food-row">
-                  <div class="inv-weapon-info">
-                    <div class="inv-weapon-title">
-                      <strong>${name}</strong>
-                      <span class="inv-weapon-kind food">+${healHp} HP • ×${qty}</span>
-                    </div>
-                    <div class="inv-weapon-meta">${desc}</div>
-                  </div>
-                  <button
-                    type="button"
-                    class="inv-eat-btn"
-                    data-food-id="${id}"
-                    ${atFullHp ? 'disabled' : ''}
-                  >
-                    ${atFullHp ? 'FULL HP' : `EAT (+${healHp})`}
-                  </button>
-                </div>
-              `;
-            })
-            .join('')
-        : `<div class="inv-empty">No rations carried. Buy Terresla dishes at any Field Kitchen to eat in battle (hotkey <strong>H</strong>).</div>`;
+    const rationItems: InvGridItem[] = Object.entries(p.foodInventory)
+      .filter(([, qty]) => qty > 0)
+      .map(([id, qty]) => {
+        const food = getFoodItemById(id);
+        const name = food?.name ?? id;
+        const healHp = food?.healHp ?? 15;
+        const item: InvGridItem = {
+          key: `food:${id}`,
+          iconId: id,
+          name,
+          badge: `×${qty}`,
+          meta: `RATION • +${healHp} HP • Carried ×${qty} (Hotkey [H])`,
+          description: food?.description ?? 'Terresla field kitchen ration.',
+          state: 'owned',
+          actionKind: 'eat_food',
+          actionId: id,
+          actionLabel: atFullHp ? 'HP FULL' : `EAT +${healHp}`,
+          actionDisabled: atFullHp,
+        };
+        this.invItemsByKey.set(item.key, item);
+        return item;
+      });
 
-    const weaponsHtml = p.ownedWeapons
-      .map((w) => {
-        const isActive = p.equipment.weapon?.id === w.id;
-        const meetsLevel = p.level >= w.minLevel;
-        const kindTag =
-          w.weaponKind === 'railgun'
-            ? `RAILGUN • ${w.railgunChargeCost ?? 25}% CELL (${Math.round(p.railgunCharge)}%)`
-            : w.weaponKind === 'particle_beam'
-              ? `BEAM • ${w.naniteCost ?? 8}% NANITES`
-              : 'MELEE';
-        const btnLabel = isActive
-          ? 'ACTIVE'
-          : meetsLevel
-            ? 'EQUIP'
-            : `LV ${w.minLevel} REQ`;
-        return `
-          <div class="inv-weapon ${isActive ? 'active' : ''} ${!meetsLevel ? 'locked' : ''}">
-            <div class="inv-weapon-info">
-              <div class="inv-weapon-title">
-                <strong>${w.name}</strong>
-                <span class="inv-weapon-kind">${kindTag}</span>
-              </div>
-              <div class="inv-weapon-meta">ATK +${w.attackBonus} • Min LV ${w.minLevel}${w.description ? ` — ${w.description}` : ''}</div>
-            </div>
-            <button
-              type="button"
-              class="inv-equip-btn"
-              data-weapon-id="${w.id}"
-              ${isActive || !meetsLevel ? 'disabled' : ''}
-            >
-              ${btnLabel}
-            </button>
-          </div>
-        `;
-      })
-      .join('');
-
-    const toolsHtml = PERMANENT_UNLOCKS.map((recipe) => {
+    // 3. RIGGING & ARMOR segment
+    const riggingItems: InvGridItem[] = [];
+    if (p.equipment.armor) {
+      const arm = p.equipment.armor;
+      const armorItem: InvGridItem = {
+        key: `arm:${arm.id}`,
+        iconId: arm.id,
+        name: arm.name,
+        badge: 'EQ',
+        meta: `ARMOR • DEF +${arm.defenseBonus}`,
+        description: arm.description || 'Passivated protective armor plating.',
+        state: 'equipped',
+      };
+      this.invItemsByKey.set(armorItem.key, armorItem);
+      riggingItems.push(armorItem);
+    }
+    for (const recipe of PERMANENT_UNLOCKS) {
       const owned = p.keyTools.includes(recipe.id);
+      const item: InvGridItem = {
+        key: `tool:${recipe.id}`,
+        iconId: recipe.id,
+        name: recipe.name,
+        badge: owned ? 'ON' : '—',
+        meta: owned ? 'PERMANENT RIGGING • ACTIVE' : 'MATTER PRINTER UNLOCK • LOCKED',
+        description: recipe.functionDesc,
+        state: owned ? 'equipped' : 'locked',
+      };
+      this.invItemsByKey.set(item.key, item);
+      riggingItems.push(item);
+    }
+
+    // 4. SALVAGE segment
+    const salvageItems: InvGridItem[] = Object.entries(p.salvage)
+      .filter(([, qty]) => qty > 0)
+      .map(([id, qty]) => {
+        const item: InvGridItem = {
+          key: `salv:${id}`,
+          iconId: id,
+          name: SALVAGE_LABELS[id] ?? id,
+          badge: `×${qty}`,
+          meta: `UNDERWORLD SALVAGE • ×${qty}`,
+          description: SALVAGE_DESCRIPTIONS[id] ?? 'Matter Printer feedstock salvage.',
+          state: 'owned',
+        };
+        this.invItemsByKey.set(item.key, item);
+        return item;
+      });
+
+    if (!this.selectedInvKey || !this.invItemsByKey.has(this.selectedInvKey)) {
+      const activeWpnKey = p.equipment.weapon ? `wpn:${p.equipment.weapon.id}` : null;
+      this.selectedInvKey =
+        (activeWpnKey && this.invItemsByKey.has(activeWpnKey) ? activeWpnKey : null) ??
+        weaponItems[0]?.key ??
+        riggingItems[0]?.key ??
+        null;
+    }
+
+    const renderSlotTile = (item: InvGridItem): string => {
+      const selected = item.key === this.selectedInvKey;
       return `
-        <div class="inv-tool ${owned ? 'owned' : 'locked'}">
-          <div class="inv-tool-head">
-            <span class="inv-dot"></span>
-            <strong>${recipe.name}</strong>
-            <span class="inv-tag">${owned ? 'EQUIPPED' : 'LOCKED'}</span>
-          </div>
-          <div class="inv-tool-desc">${recipe.functionDesc}</div>
-        </div>
+        <button
+          type="button"
+          class="inv-slot ${item.state}"
+          data-slot-key="${item.key}"
+          data-selected="${selected ? 'true' : 'false'}"
+          title="${item.name}"
+          aria-label="${item.name}"
+        >
+          <span class="inv-slot-icon">${getItemIconSvg(item.iconId)}</span>
+          ${item.badge ? `<span class="inv-slot-badge ${item.state}">${item.badge}</span>` : ''}
+        </button>
       `;
-    }).join('');
+    };
 
     let dungeonHtml = '';
     if (isDungeon && dProg) {
@@ -444,6 +627,41 @@ export class PauseScreen {
       <div class="inv-layout">
         ${dungeonHtml}
 
+        <section class="inv-card inv-inspector-card" id="inv-inspector" aria-live="polite"></section>
+
+        <section class="inv-card inv-grid-card">
+          <div class="inv-segments">
+            <div class="inv-segment">
+              <div class="inv-seg-title">WEAPONS</div>
+              <div class="inv-slot-grid">${weaponItems.map(renderSlotTile).join('')}</div>
+            </div>
+            <div class="inv-segment">
+              <div class="inv-seg-title">RATIONS [H]</div>
+              <div class="inv-slot-grid">
+                ${
+                  rationItems.length > 0
+                    ? rationItems.map(renderSlotTile).join('')
+                    : `<span class="inv-empty-inline">None carried</span>`
+                }
+              </div>
+            </div>
+            <div class="inv-segment">
+              <div class="inv-seg-title">RIGGING &amp; ARMOR</div>
+              <div class="inv-slot-grid">${riggingItems.map(renderSlotTile).join('')}</div>
+            </div>
+            <div class="inv-segment">
+              <div class="inv-seg-title">SALVAGE</div>
+              <div class="inv-slot-grid">
+                ${
+                  salvageItems.length > 0
+                    ? salvageItems.map(renderSlotTile).join('')
+                    : `<span class="inv-empty-inline">None carried</span>`
+                }
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section class="inv-card">
           <h3>${t('inv.section.status', { avatar: p.avatar.toUpperCase(), level: p.level })}</h3>
           <div class="inv-bars">
@@ -459,70 +677,44 @@ export class PauseScreen {
           <div class="inv-stats-grid">
             <div class="inv-kv"><span>Attack</span><strong>${atk} <small>(base ${p.stats.attack})</small></strong></div>
             <div class="inv-kv"><span>Defense</span><strong>${def} <small>(base ${p.stats.defense})</small></strong></div>
-            <div class="inv-kv"><span>Speed</span><strong>${p.stats.speed}</strong></div>
-            <div class="inv-kv"><span>Nanite Fuel</span><strong class="teal">${p.naniteFuel}%</strong></div>
+            <div class="inv-kv"><span>Nanite Fuel</span><strong class="amber">${Math.round(p.naniteFuel)}%</strong></div>
             <div class="inv-kv"><span>Goldsmith Scrip</span><strong class="amber">${p.gold} G</strong></div>
             <div class="inv-kv"><span>Meteors / Orbs</span><strong><span class="orange">${p.rareDrops.meteors}</span> / <span class="violet">${p.rareDrops.astralOrbs}</span></strong></div>
-            <div class="inv-kv"><span>Weapon</span><strong>${p.equipment.weapon ? `${p.equipment.weapon.name} (+${p.equipment.weapon.attackBonus})` : 'None'}</strong></div>
-            <div class="inv-kv"><span>Armor</span><strong>${p.equipment.armor ? `${p.equipment.armor.name} (+${p.equipment.armor.defenseBonus})` : 'None'}</strong></div>
-            <div class="inv-kv"><span>Location</span><strong>${snap.mapDef.name} (Z=${snap.playerZ})</strong></div>
-            <div class="inv-kv"><span>Archived Docs</span><strong class="amber">${p.readLoreIds.length}</strong></div>
-          </div>
-        </section>
-
-        <section class="inv-card">
-          <h3>Active Weapon Switcher</h3>
-          <div class="inv-weapons-list">${weaponsHtml}</div>
-        </section>
-
-        <section class="inv-card">
-          <h3>Field Rations (Eat in Battle • Key [H])</h3>
-          <div class="inv-weapons-list">${foodHtml}</div>
-        </section>
-
-        <section class="inv-card">
-          <h3>${t('inv.section.rigging')}</h3>
-          <div class="inv-tools-grid">${toolsHtml}</div>
-        </section>
-
-        <section class="inv-card">
-          <h3>${t('inv.section.salvage')}</h3>
-          <div class="inv-chips">${salvageHtml}</div>
-        </section>
-
-        <section class="inv-card">
-          <h3>Frontier Infrastructure &amp; Side Quests</h3>
-          <div class="inv-stats-grid">
-            <div class="inv-kv"><span>Survey Towers</span><strong class="teal">${p.surveyTowersPinged.length} / 6</strong></div>
-            <div class="inv-kv"><span>River Ferry Skiff</span><strong class="${p.worldFlags.includes('boat_repaired') ? 'green' : 'muted'}">${p.worldFlags.includes('boat_repaired') ? 'REPAIRED' : 'BROKEN'}</strong></div>
-            <div class="inv-kv"><span>Colonial Railroad</span><strong class="amber">${['rail_seg_1', 'rail_seg_2', 'rail_seg_3'].filter((f) => p.worldFlags.includes(f)).length} / 3</strong></div>
-            <div class="inv-kv"><span>Breadbasket Grazers</span><strong class="green">${['grazer_1', 'grazer_2', 'grazer_3', 'grazer_4', 'grazer_5'].filter((f) => p.worldFlags.includes(f)).length} / 5</strong></div>
-            <div class="inv-kv"><span>Bounties Claimed</span><strong class="amber">${p.completedQuests.length}</strong></div>
             <div class="inv-kv"><span>Railgun Cell</span><strong class="orange">${Math.round(p.railgunCharge)}%</strong></div>
+            <div class="inv-kv"><span>Survey Towers</span><strong class="teal">${p.surveyTowersPinged.length} / 6</strong></div>
+            <div class="inv-kv"><span>River Ferry</span><strong class="${p.worldFlags.includes('boat_repaired') || p.worldFlags.includes('dock_south_repaired') ? 'green' : 'muted'}">${p.worldFlags.includes('boat_repaired') || p.worldFlags.includes('dock_south_repaired') ? 'ACTIVE' : 'BROKEN'}</strong></div>
+            <div class="inv-kv"><span>Railroad</span><strong class="amber">${['rail_seg_1', 'rail_seg_2', 'rail_seg_3'].filter((f) => p.worldFlags.includes(f)).length} / 3</strong></div>
+            <div class="inv-kv"><span>Grazers</span><strong class="green">${['grazer_1', 'grazer_2', 'grazer_3', 'grazer_4', 'grazer_5'].filter((f) => p.worldFlags.includes(f)).length} / 5</strong></div>
           </div>
         </section>
       </div>
     `;
 
-    this.panelInv.querySelectorAll<HTMLButtonElement>('.inv-equip-btn').forEach((btn) => {
+    this.renderInventoryInspector();
+
+    this.panelInv.querySelectorAll<HTMLButtonElement>('.inv-slot').forEach((btn) => {
+      btn.addEventListener('focus', () => {
+        if (btn.dataset.slotKey && btn.dataset.slotKey !== this.selectedInvKey) {
+          this.selectInventorySlot(btn, false);
+        }
+      });
       btn.addEventListener('click', () => {
-        const wid = btn.dataset.weaponId;
-        if (wid) {
-          this.engine.selectActiveWeapon(wid);
-          this.renderInventoryView();
+        const key = btn.dataset.slotKey;
+        if (!key) return;
+        const alreadySelected = key === this.selectedInvKey;
+        this.selectInventorySlot(btn, false);
+        if (alreadySelected) {
+          const item = this.invItemsByKey.get(key);
+          if (item) this.executeInvItemAction(item);
         }
       });
     });
 
-    this.panelInv.querySelectorAll<HTMLButtonElement>('.inv-eat-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const fid = btn.dataset.foodId;
-        if (fid) {
-          this.engine.eatFoodFromInventory(fid);
-          this.renderInventoryView();
-        }
-      });
-    });
+    if (preserveFocus && this.selectedInvKey) {
+      this.panelInv
+        .querySelector<HTMLButtonElement>(`.inv-slot[data-slot-key="${CSS.escape(this.selectedInvKey)}"]`)
+        ?.focus();
+    }
   }
 
   private renderArchiveView(): void {

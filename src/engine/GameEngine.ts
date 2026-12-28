@@ -22,6 +22,7 @@ import {
   type FerryDockId,
 } from '../config/ferry.ts';
 import type { ShopOpenPayload } from '../ui/ShopModal.ts';
+import type { TransitPayload } from '../ui/TransitOverlay.ts';
 import { getLocalizedLore, t } from '../i18n/i18n.ts';
 import { MusicManager } from '../audio/MusicManager.ts';
 import { resolveFootstepSurfaceForMap, SfxManager } from '../audio/SfxManager.ts';
@@ -210,6 +211,7 @@ export class GameEngine {
   private onMapChangeCallback: ((mapId: string) => void) | null = null;
   private onOpenShopCallback: ((payload: ShopOpenPayload) => void) | null = null;
   private onOpenFerryCallback: ((fromDockId: FerryDockId) => void) | null = null;
+  private onTransitAnimationCallback: ((payload: TransitPayload, onComplete: () => void) => void) | null = null;
   private onVictoryCallback: (() => void) | null = null;
   private onGamepadUiInputCallback: ((input: InputState) => void) | null = null;
   private onGamepadStatusCallback: ((name: string | null) => void) | null = null;
@@ -272,6 +274,10 @@ export class GameEngine {
 
   onOpenFerry(cb: (fromDockId: FerryDockId) => void): void {
     this.onOpenFerryCallback = cb;
+  }
+
+  onTransitAnimation(cb: (payload: TransitPayload, onComplete: () => void) => void): void {
+    this.onTransitAnimationCallback = cb;
   }
 
   onVictory(cb: () => void): void {
@@ -340,19 +346,39 @@ export class GameEngine {
 
   travelToFerryDock(destDockId: FerryDockId): void {
     const dest = getFerryDockById(destDockId);
-    this.sfx.play('portal_transition');
-    this.loadMap(dest.mapId, {
-      tileX: dest.landingTileX,
-      tileY: dest.landingTileY,
-      z: 0,
-      facing: dest.landingFacing,
-    });
-    this.pushToast(
-      `River Ferry — ${dest.name}`,
-      `Landed at [${dest.coord}] (${dest.bank === 'west' ? 'West' : 'East'} Bank).`,
-      '#38bdf8',
-      2800,
-    );
+    const arrive = () => {
+      this.sfx.play('portal_transition');
+      this.loadMap(dest.mapId, {
+        tileX: dest.landingTileX,
+        tileY: dest.landingTileY,
+        z: 0,
+        facing: dest.landingFacing,
+      });
+      this.pushToast(
+        `River Ferry — ${dest.name}`,
+        `Landed at [${dest.coord}] (${dest.bank === 'west' ? 'West' : 'East'} Bank).`,
+        '#38bdf8',
+        2800,
+      );
+    };
+
+    if (this.onTransitAnimationCallback) {
+      this.setFerryScreenOpen(true);
+      this.onTransitAnimationCallback(
+        {
+          kind: 'boat',
+          title: `Sailing to ${dest.name}`,
+          routeLabel: `Destination: [${dest.coord}] • ${dest.bank === 'west' ? 'West Bank' : 'East Bank'}`,
+          direction: dest.bank === 'east' ? 'east' : 'west',
+        },
+        () => {
+          this.setFerryScreenOpen(false);
+          arrive();
+        },
+      );
+    } else {
+      arrive();
+    }
   }
 
   getCarriedFoodCount(): number {
@@ -2241,13 +2267,36 @@ export class GameEngine {
             '#fb923c',
           );
         } else {
-          this.sfx.play('portal_transition');
-          if (this.map.data.id === 'ow_B1') {
-            this.loadMap('ow_A5', { tileX: 12, tileY: 22, z: 0, facing: 'right' });
-            this.pushToast('Rail Express → Cinderstep [A5]', 'Arrived at the Volcano Foothills!', '#4ade80', 3400);
+          const goingEast = this.map.data.id === 'ow_B1';
+          const arriveByRail = () => {
+            this.sfx.play('portal_transition');
+            if (goingEast) {
+              this.loadMap('ow_A5', { tileX: 12, tileY: 22, z: 0, facing: 'right' });
+              this.pushToast('Rail Express → Cinderstep [A5]', 'Arrived at the Volcano Foothills!', '#4ade80', 3400);
+            } else {
+              this.loadMap('ow_B1', { tileX: 12, tileY: 5, z: 0, facing: 'down' });
+              this.pushToast('Rail Express → Locksmouth [B1]', "Arrived at Stratoa's entrance!", '#4ade80', 3400);
+            }
+          };
+
+          if (this.onTransitAnimationCallback) {
+            this.setFerryScreenOpen(true);
+            this.onTransitAnimationCallback(
+              {
+                kind: 'train',
+                title: goingEast ? 'Express to Cinderstep Outpost' : 'Express to Locksmouth Village',
+                routeLabel: goingEast
+                  ? 'Locksmouth [B1]  ━━▶  Cinderstep [A5]'
+                  : 'Cinderstep [A5]  ◀━━  Locksmouth [B1]',
+                direction: goingEast ? 'east' : 'west',
+              },
+              () => {
+                this.setFerryScreenOpen(false);
+                arriveByRail();
+              },
+            );
           } else {
-            this.loadMap('ow_B1', { tileX: 12, tileY: 5, z: 0, facing: 'down' });
-            this.pushToast('Rail Express → Locksmouth [B1]', 'Arrived at Stratoa\'s entrance!', '#4ade80', 3400);
+            arriveByRail();
           }
         }
         break;
