@@ -17,6 +17,15 @@ if (!canvas) {
 const engine = new GameEngine(canvas);
 engine.start();
 
+// Register PWA Service Worker in production builds (required for Android Chrome WebAPK install)
+if (!import.meta.env.DEV && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('./sw.js').catch(() => {
+      // Non-fatal on restricted/non-HTTPS origins
+    });
+  });
+}
+
 // Guard against accidental browser back-swipe / Android back gesture leaving the game mid-run
 const pushBackGuardState = () => {
   try {
