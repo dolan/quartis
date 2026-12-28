@@ -1,3 +1,4 @@
+import { MATTER_PRINTER_RECIPES } from '../config/recipes.ts';
 import type { DungeonLocalState, PlayerState } from '../types/state.ts';
 import type { SerializedExplorationState } from './Exploration.ts';
 import { STARTER_UTILITY_BLADE } from './Progression.ts';
@@ -219,6 +220,37 @@ export function writeSaveSlot(
   }
 }
 
+const PERMANENT_UNLOCK_SALVAGE_PICKUPS: ReadonlyArray<readonly [pickupId: string, salvageId: string]> = [
+  ['salv_silica_1', 'tinted_silica'],
+  ['salv_ceramic_1', 'basin_ceramic'],
+  ['salv_relay_core', 'sunken_relay_core'],
+  ['salv_mag_vent_1', 'magmasa_vent_core'],
+  ['salv_hp_quartis', 'high_purity_quartis'],
+];
+
+/**
+ * Self-heals saves where a unique permanent-unlock salvage pickup (such as Magmasa Vent Core)
+ * was already collected from the world but lost to a consumable recipe before the player
+ * finished printing the permanent key tools that require it.
+ */
+export function healMissingPermanentUnlockSalvage(
+  playerState: PlayerState,
+  collectedSalvageIds: readonly string[],
+): void {
+  for (const [pickupId, salvageId] of PERMANENT_UNLOCK_SALVAGE_PICKUPS) {
+    if (!collectedSalvageIds.includes(pickupId)) continue;
+    let needed = 0;
+    for (const r of MATTER_PRINTER_RECIPES) {
+      if (r.isPermanentUnlock && r.salvageId === salvageId && !playerState.keyTools.includes(r.id)) {
+        needed += r.salvageAmount;
+      }
+    }
+    if (needed > 0 && (playerState.salvage[salvageId] ?? 0) < needed) {
+      playerState.salvage[salvageId] = needed;
+    }
+  }
+}
+
 export function readSaveSlot(
   slot: number,
   storage: StorageLike | null = getDefaultStorage(),
@@ -232,6 +264,11 @@ export function readSaveSlot(
       return null;
     }
     const restore = resolveRestoreLocation(parsed.summary.savedMapId ?? HOME_RESPAWN_MAP_ID);
+    const collectedSalvageIds = Array.isArray(parsed.collectedSalvageIds)
+      ? [...parsed.collectedSalvageIds]
+      : [];
+    const playerState = sanitizePlayerState(parsed.playerState);
+    healMissingPermanentUnlockSalvage(playerState, collectedSalvageIds);
     return {
       version: typeof parsed.version === 'number' ? parsed.version : SAVE_SCHEMA_VERSION,
       summary: {
@@ -240,11 +277,11 @@ export function readSaveSlot(
         restoreMapId: restore.mapId,
         restoreLabel: restore.label,
       },
-      playerState: sanitizePlayerState(parsed.playerState),
+      playerState,
       dungeonState: deepClone(parsed.dungeonState),
       openedChestIds: Array.isArray(parsed.openedChestIds) ? [...parsed.openedChestIds] : [],
       collectedKeyIds: Array.isArray(parsed.collectedKeyIds) ? [...parsed.collectedKeyIds] : [],
-      collectedSalvageIds: Array.isArray(parsed.collectedSalvageIds) ? [...parsed.collectedSalvageIds] : [],
+      collectedSalvageIds,
       exploration: parsed.exploration ?? {
         lastOverworldCoord: 'D2',
         visitedMaps: [],

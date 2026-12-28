@@ -2371,7 +2371,10 @@ export class GameEngine {
           break;
         }
         const recipes = getRecipesForVillage(npc.villageId);
-        const craftable = recipes.find((r) => canPrintRecipe(this.playerState, r));
+        // Always prioritize permanent progression unlocks over consumables
+        const craftable =
+          recipes.find((r) => r.isPermanentUnlock && canPrintRecipe(this.playerState, r)) ??
+          recipes.find((r) => canPrintRecipe(this.playerState, r));
         if (craftable && tryPrintRecipe(this.playerState, craftable)) {
           this.sfx.play('matter_printer_craft');
           this.spawnFloatingText(this.player.x, this.player.y, this.player.z, 'PRINTED!', '#38bdf8');

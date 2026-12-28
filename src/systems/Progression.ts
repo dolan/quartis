@@ -1,5 +1,5 @@
 import { DEFAULT_DROP_TABLE, type DropTableConfig } from '../config/game.ts';
-import type { MatterPrinterRecipe } from '../config/recipes.ts';
+import { MATTER_PRINTER_RECIPES, type MatterPrinterRecipe } from '../config/recipes.ts';
 import { getFoodItemById, type FoodItemDef } from '../config/shops.ts';
 import type { DropEntity } from '../types/entities.ts';
 import type {
@@ -367,7 +367,31 @@ export function canPrintRecipe(player: PlayerState, recipe: MatterPrinterRecipe)
   if (recipe.isPermanentUnlock && player.keyTools.includes(recipe.id)) {
     return false;
   }
-  const hasSalvage = (player.salvage[recipe.salvageId] ?? 0) >= recipe.salvageAmount;
+
+  // Never print a Railgun Capacitor Cell unless the player owns a railgun AND its cell is actually depleted
+  if (recipe.refillsRailgunCharge) {
+    const ownsRailgun = player.ownedWeapons.some((w) => w.weaponKind === 'railgun');
+    if (!ownsRailgun || player.railgunCharge >= 100) {
+      return false;
+    }
+  }
+
+  // Zero-softlock guard: consumables may never consume limited salvage still needed by unprinted permanent unlocks
+  let reservedForPermanent = 0;
+  if (!recipe.isPermanentUnlock) {
+    for (const r of MATTER_PRINTER_RECIPES) {
+      if (
+        r.isPermanentUnlock &&
+        r.salvageId === recipe.salvageId &&
+        !player.keyTools.includes(r.id)
+      ) {
+        reservedForPermanent += r.salvageAmount;
+      }
+    }
+  }
+
+  const availableSalvage = (player.salvage[recipe.salvageId] ?? 0) - reservedForPermanent;
+  const hasSalvage = availableSalvage >= recipe.salvageAmount;
   return (
     player.rareDrops.meteors >= recipe.meteors &&
     player.rareDrops.astralOrbs >= recipe.astralOrbs &&

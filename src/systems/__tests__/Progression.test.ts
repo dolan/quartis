@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { getRecipesForVillage } from '../../config/recipes.ts';
 import {
   addDungeonKey,
+  addOwnedEquipment,
   awardXp,
+  canPrintRecipe,
   createInitialDungeonState,
   createInitialPlayerState,
   equipItem,
   getEffectiveAttack,
+  MAGNETIC_SLUG_RAILGUN,
   rollEnemyDrops,
+  tryPrintRecipe,
   tryUnlockDoor,
 } from '../Progression.ts';
 import { BOOSTED_DROP_TABLE } from '../../config/game.ts';
@@ -91,5 +96,46 @@ describe('Progression & Anti-Softlock DungeonLocalState', () => {
     expect(kinds).toContain('meteor');
     expect(kinds).toContain('astralOrb');
     expect(drops.every((d) => d.z === 1)).toBe(true);
+  });
+
+  it('never lets Railgun Capacitor Cell consume Magmasa Vent Cores needed for permanent unlocks or when full/unowned', () => {
+    const p = createInitialPlayerState('male');
+    const cinderstepRecipes = getRecipesForVillage('cinderstep');
+    const hysteresis = cinderstepRecipes.find((r) => r.id === 'hysteresis_reset_frame')!;
+    const heatSink = cinderstepRecipes.find((r) => r.id === 'annealed_heat_sink_liner')!;
+    const capCell = cinderstepRecipes.find((r) => r.id === 'railgun_capacitor_cell')!;
+
+    // Player brings both Magmasa Vent Cores + 3 Meteors, 0 Orbs (not yet enough Orbs for Hysteresis-Reset Frame)
+    p.salvage.magmasa_vent_core = 2;
+    p.rareDrops.meteors = 3;
+    p.rareDrops.astralOrbs = 0;
+
+    // 1. Even with a depleted railgun, capCell cannot print while permanent unlocks still need those 2 cores
+    addOwnedEquipment(p, MAGNETIC_SLUG_RAILGUN);
+    p.railgunCharge = 50;
+    expect(canPrintRecipe(p, capCell)).toBe(false);
+
+    // 2. Annealed Heat-Sink Liner (permanent) prints cleanly using 1st core
+    expect(tryPrintRecipe(p, heatSink)).toBe(true);
+    expect(p.salvage.magmasa_vent_core).toBe(1);
+
+    // 3. Remaining 1 Vent Core is still reserved for Hysteresis-Reset Frame -> capCell MUST NOT consume it!
+    expect(canPrintRecipe(p, capCell)).toBe(false);
+    expect(tryPrintRecipe(p, capCell)).toBe(false);
+    expect(p.salvage.magmasa_vent_core).toBe(1);
+
+    // 4. Once player brings 2 Astral Orbs, Hysteresis-Reset Frame prints using the preserved 2nd core
+    p.rareDrops.astralOrbs = 2;
+    expect(tryPrintRecipe(p, hysteresis)).toBe(true);
+    expect(p.keyTools).toContain('hysteresis_reset_frame');
+    expect(p.keyTools).toContain('annealed_heat_sink_liner');
+
+    // 5. With both permanent unlocks owned and surplus core: capCell only prints if charge < 100
+    p.salvage.magmasa_vent_core = 1;
+    p.rareDrops.meteors = 1;
+    p.railgunCharge = 100;
+    expect(canPrintRecipe(p, capCell)).toBe(false);
+    p.railgunCharge = 25;
+    expect(canPrintRecipe(p, capCell)).toBe(true);
   });
 });

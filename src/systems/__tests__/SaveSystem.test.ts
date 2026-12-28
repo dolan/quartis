@@ -198,4 +198,52 @@ describe('SaveSystem (3-slot local persistence & respawn rules)', () => {
     storage.setItem('quartis.save.slot.3', '{not valid json');
     expect(readSaveSlot(3, storage)).toBeNull();
   });
+
+  it('auto-heals stuck saves where Magmasa Vent Cores were consumed before printing permanent unlocks', () => {
+    const storage = createMemoryStorage();
+    const stuckPlayer = createInitialPlayerState('male');
+    // Both Magmasa Vent Cores were already picked up, then accidentally burned on Railgun Capacitor Cells
+    stuckPlayer.salvage.magmasa_vent_core = 0;
+    stuckPlayer.keyTools = []; // Neither Hysteresis-Reset Frame nor Annealed Heat-Sink Liner owned yet
+
+    writeSaveSlot(
+      1,
+      {
+        savedMapId: 'ow_A5',
+        savedMapName: '[A5] Cinderstep Outpost',
+        playerState: stuckPlayer,
+        dungeonState: createInitialDungeonState('magmasa'),
+        openedChestIds: [],
+        collectedKeyIds: [],
+        collectedSalvageIds: ['salv_mag_vent_1'],
+        exploration: new ExplorationTracker().serialize(),
+      },
+      storage,
+    );
+
+    const healed = readSaveSlot(1, storage);
+    expect(healed).not.toBeNull();
+    // Both missing Vent Cores restored automatically on load!
+    expect(healed!.playerState.salvage.magmasa_vent_core).toBe(2);
+
+    // If one permanent unlock IS already owned, restores only the 1 missing core
+    stuckPlayer.keyTools = ['annealed_heat_sink_liner'];
+    stuckPlayer.salvage.magmasa_vent_core = 0;
+    writeSaveSlot(
+      2,
+      {
+        savedMapId: 'ow_A5',
+        savedMapName: '[A5] Cinderstep Outpost',
+        playerState: stuckPlayer,
+        dungeonState: createInitialDungeonState('magmasa'),
+        openedChestIds: [],
+        collectedKeyIds: [],
+        collectedSalvageIds: ['salv_mag_vent_1'],
+        exploration: new ExplorationTracker().serialize(),
+      },
+      storage,
+    );
+    const healedOne = readSaveSlot(2, storage);
+    expect(healedOne!.playerState.salvage.magmasa_vent_core).toBe(1);
+  });
 });
